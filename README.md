@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # ecoeye_server
 
 A new Flutter project.
@@ -15,3 +16,6 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+=======
+# EcoEye-Server
+>>>>>>> 07bc67b86c413d2408f2831636a8f1947351f506

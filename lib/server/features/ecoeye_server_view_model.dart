@@ -1,6 +1,7 @@
 import 'package:ecoeye_server/server/features/ecoeye_server_manager.dart';
 import 'package:flutter/material.dart';
 import 'dart:developer' as developer;
+import 'dart:io';
 
 
 /// Gestisce lo stato del server EcoEye per l'interfaccia Flutter.
@@ -21,13 +22,13 @@ class EcoeyeServerViewModel extends ChangeNotifier{
   bool _isWorking = false;
 
   /// Eventuale messaggio di errore, da visualizzare nella UI.
-  String? _errorMessage = null;
+  String? _errorMessage;
 
   /// Porta utilizzata dal server.
   final int _port = 8080;
 
   /// Indirizzo IP da visualizzare nell'interfaccia.
-  String _ipAddress = "ipAddress";
+  String? _ipAddress;
 
   // GETTER
 
@@ -35,7 +36,7 @@ class EcoeyeServerViewModel extends ChangeNotifier{
 
   bool get isWorking => _isWorking;
 
-  String get ipAddress => _ipAddress;
+  String? get ipAddress => _ipAddress;
 
   int get port => _port;
 
@@ -62,6 +63,8 @@ class EcoeyeServerViewModel extends ChangeNotifier{
         await _serverManager.startServer();
         
         _isServerRunning = true;
+
+        await refreshIpAddress();
       
       }else{
         await _serverManager.closeServer();
@@ -79,4 +82,32 @@ class EcoeyeServerViewModel extends ChangeNotifier{
     }
 
   }
+
+  Future<void> refreshIpAddress() async {
+    String? newIpAddress;
+    try{
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4
+      );
+
+      for(final interface in interfaces){
+        if(interface.name == 'en0' || interface.name == 'wlan0'){
+          if(interface.addresses.isNotEmpty){
+            newIpAddress = interface.addresses.first.address;
+          }
+          break;
+        }
+      }
+
+    }catch(e){
+      developer.log('Errore nel recupero indirizzo IP: $e');
+    }
+
+    if(_ipAddress != newIpAddress){
+            _ipAddress = newIpAddress;
+            notifyListeners();
+          }
+  }
+
+
 }

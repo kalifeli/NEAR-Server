@@ -38,7 +38,7 @@ class WebSocketMessage {
     }
 
     for(final type in MessageType.values){
-      if(type == data['type']){
+      if(type.jsonValue == data['type']){
         return WebSocketMessage(
           type: type,
           content: data['content']

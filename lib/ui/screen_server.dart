@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 class ScreenServer extends StatefulWidget{
 
-  ScreenServer({super.key});
+  const ScreenServer({super.key});
 
   @override
   State<StatefulWidget> createState() {
@@ -12,13 +12,33 @@ class ScreenServer extends StatefulWidget{
 
 }
 
-class _ScreenServerState extends State<ScreenServer> {
+class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver{
 
   final EcoeyeServerViewModel viewModel = EcoeyeServerViewModel();
 
   @override
+  void initState() {
+    
+    super.initState();
+
+    WidgetsBinding.instance.addObserver(this);
+
+    viewModel.refreshIpAddress();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if(state == AppLifecycleState.resumed){
+      viewModel.refreshIpAddress();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+
     viewModel.dispose();
+
     super.dispose();
   }
 
@@ -210,12 +230,13 @@ class _ScreenServerState extends State<ScreenServer> {
 
   Widget serverAddressCard(
     BuildContext context,
-    String ipAddress,
+    String? ipAddress,
     int port,
     bool isServerRunning
     ) {
 
     final colors = Theme.of(context).colorScheme;
+    final resolvedIpAddress = ipAddress ?? 'Indirizzo IP non disponibile';
 
     return Card(
       elevation: 8,
@@ -240,7 +261,7 @@ class _ScreenServerState extends State<ScreenServer> {
             const SizedBox(height: 8,),
 
             Text(
-              'ws://$ipAddress:$port/ws',
+              'ws://$resolvedIpAddress:$port/ws',
 
               style: const TextStyle(
                 fontFamily: 'monospace',
@@ -258,10 +279,6 @@ class _ScreenServerState extends State<ScreenServer> {
                 color: isServerRunning ? colors.primary : colors.onSurfaceVariant,
               ),
             ),
-
-
-
-
           ],
         ),
         ),

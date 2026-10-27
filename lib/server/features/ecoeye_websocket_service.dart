@@ -19,9 +19,16 @@ class EcoeyeWebsocketService {
     MessageType type, 
     String content
     ){
-      final message = WebSocketMessage(type: type, content: content);
+      final message = WebSocketMessage(
+        type: type, 
+        content: content
+        );
 
-      socket.add(message.toJson());
+      final jsonMessage = message.toJson();
+
+      developer.log('[Messaggio WebSocket] $jsonMessage');
+
+      socket.add(jsonMessage);
   }
 
   Future<void> handleConnection(WebSocket socket) async {
@@ -34,6 +41,8 @@ class EcoeyeWebsocketService {
 
         if(frame is String){
           WebSocketMessage incomingMessage;
+
+          developer.log('[Websocket frame] $frame');
 
           try{
              incomingMessage = WebSocketMessage.fromJson(frame);
@@ -75,7 +84,7 @@ class EcoeyeWebsocketService {
                   'ERRORE: formato audio non valido'
                   );
               }else{
-                audioBuffer.clear;
+                audioBuffer.clear();
                 receivingAudio = true;
 
                 developer.log('EcoEye: inizio segmento');
@@ -98,6 +107,8 @@ class EcoeyeWebsocketService {
                 receivingAudio = false;
 
                 final pcmBytes = audioBuffer.takeBytes();
+                final duration = pcmBytes.length/3200;
+              
 
                 if(pcmBytes.isEmpty || pcmBytes.length.isOdd){
                   sendMessage(
@@ -106,9 +117,8 @@ class EcoeyeWebsocketService {
                     'ERRORE: segmento PCM non valido'
                     );
                 }else{
-                  developer.log('EcoEye: Segmento audio completato');
 
-                  developer.log('Dimensione audioBuffer: ${pcmBytes.length}');
+                  developer.log('[Websocket] AUDIO COMPLETATO : ${pcmBytes.length}, $duration secondi');
 
                   sendMessage(
                     socket, 
@@ -124,7 +134,10 @@ class EcoeyeWebsocketService {
                 'ERRORE: tipo di messaggio non supportato'
                 );
           }
-        }else if(frame is List<Int>){
+        }else if(frame is List<int>){
+
+          developer.log('[WebSocket] RX AUDIO: ${frame.length} byte',);
+
           final List<int> bytes = frame.cast<int>();
 
           if(!receivingAudio){

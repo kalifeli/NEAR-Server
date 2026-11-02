@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'ecoeye_websocket_service.dart';
+import 'websocket_message.dart';
 import 'dart:developer' as developer;
 
 
@@ -99,6 +100,25 @@ class EcoeyeWebsocketModule {
   Future<void> closeClient() async {
 
     await client?.close();
+  }
+
+  /// Invia un messaggio di trascrizione al client connesso.
+  ///
+  /// Restituisce `false` se nessun client è connesso.
+  bool sendTranscription(String text) {
+    final socket = client;
+
+    if(socket == null){
+      return false;
+    }
+
+    ecoeyeWebsocketService.sendMessage(
+      socket,
+      MessageType.transcription,
+      text
+      );
+
+    return true;
   }
 
 }

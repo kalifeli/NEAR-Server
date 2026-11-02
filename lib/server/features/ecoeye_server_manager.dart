@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:developer' as developer;
-import 'dart:math';
 
 import 'package:ecoeye_server/server/features/ecoeye_websocket_module.dart';
 
@@ -59,6 +58,13 @@ class EcoeyeServerManager {
   ///
   /// Al termine, il riferimento al server viene
   /// riportato a `null`.
+  /// Invia una trascrizione al client WebSocket connesso.
+  ///
+  /// Restituisce `false` se nessun client è connesso.
+  bool sendTranscription(String text) {
+    return websocketModule.sendTranscription(text);
+  }
+
   Future<void> closeServer() async {
     if(server == null){
       return;

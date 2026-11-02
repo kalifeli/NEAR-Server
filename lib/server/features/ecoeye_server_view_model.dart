@@ -65,7 +65,9 @@ class EcoeyeServerViewModel extends ChangeNotifier{
         _isServerRunning = true;
 
         await refreshIpAddress();
+
       
+
       }else{
         await _serverManager.closeServer();
         _isServerRunning = false;
@@ -91,7 +93,7 @@ class EcoeyeServerViewModel extends ChangeNotifier{
       );
 
       for(final interface in interfaces){
-        if(interface.name == 'en0' || interface.name == 'wlan0'){
+        if(interface.name == 'bridge100' || interface.name == 'en0' || interface.name == 'wlan0'){
           if(interface.addresses.isNotEmpty){
             newIpAddress = interface.addresses.first.address;
           }
@@ -108,6 +110,13 @@ class EcoeyeServerViewModel extends ChangeNotifier{
             notifyListeners();
           }
   }
+
+  void sendTestTranscription() {
+    final sent = _serverManager.sendTranscription('Trascrizione di prova');
+    _errorMessage = sent ? null : 'Nessun client connesso';
+    notifyListeners();
+  }
+
 
 
 }

@@ -61,15 +61,7 @@ class EcoeyeWebsocketService {
                 socket, 
                 MessageType.pong, 
                 incomingMessage.content
-                );
-
-            case MessageType.pong:
-              sendMessage(
-                socket, 
-                MessageType.ping, 
-                incomingMessage.content
-                );
-              
+                ); 
             case MessageType.audioStart:
 
               if(receivingAudio){

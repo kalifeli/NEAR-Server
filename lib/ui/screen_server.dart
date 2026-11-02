@@ -107,6 +107,25 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
                       )
                     ),
 
+                    const SizedBox(height: 16),
+
+                    FilledButton(
+                      onPressed: viewModel.isWorking 
+                      ? null
+                      :() {
+                        viewModel.sendTestTranscription();
+                      }, 
+                      child: Text(
+                       "Invia trascrizione",
+
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+
+                      )
+                    ),
+
                     // EVENTUALE ERRORE
                     if (viewModel.errorMessage != null)
                       Padding(

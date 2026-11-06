@@ -99,7 +99,7 @@ class EcoeyeWebsocketService {
                 receivingAudio = false;
 
                 final pcmBytes = audioBuffer.takeBytes();
-                final duration = pcmBytes.length/3200;
+                final duration = pcmBytes.length / 32000.0;
               
 
                 if(pcmBytes.isEmpty || pcmBytes.length.isOdd){

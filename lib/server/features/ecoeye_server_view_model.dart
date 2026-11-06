@@ -92,8 +92,13 @@ class EcoeyeServerViewModel extends ChangeNotifier{
         type: InternetAddressType.IPv4
       );
 
+      // DEBUG: elenca tutte le interfacce viste dal dispositivo
+      for(final i in interfaces){
+        developer.log('[IP] ${i.name}: ${i.addresses.map((a) => a.address).join(', ')}');
+      }
+
       for(final interface in interfaces){
-        if(interface.name == 'bridge100' || interface.name == 'en0' || interface.name == 'wlan0'){
+        if(interface.name.startsWith('bridge') || interface.name == 'en0' || interface.name == 'wlan0'){
           if(interface.addresses.isNotEmpty){
             newIpAddress = interface.addresses.first.address;
           }

@@ -1,14 +1,17 @@
-# Protocollo EcoEye — v1.0
+# Protocollo EcoEye — v2.0
 
-Comunicazione tra il client Unity (Magic Leap 2) e il server Flutter (iPhone).
+Comunicazione tra il client Unity (Magic Leap 2) e il server Flutter (iPhone), con trascrizione progressiva tramite Whisper.
 
 ## Trasporto
-- WebSocket, non cifrato
-- Indirizzo: `ws://<IP-iPhone>:8080/ws`
-- Con l'hotspot personale dell'iPhone l'IP è `172.20.10.1`
+
+- WebSocket non cifrato.
+- Indirizzo: `ws://<IP-iPhone>:8080/ws`.
+- Una sola connessione client accettata dal server.
+- In questo documento “messaggio binario” indica un messaggio WebSocket completo consegnato all’applicazione, non un pacchetto di rete.
 
 ## Messaggi testuali
-Frame di testo contenenti un JSON con due campi stringa:
+
+Messaggi contenenti un JSON con due campi stringa:
 
 ```json
 { "type": "<tipo>", "content": "<contenuto>" }
@@ -16,52 +19,117 @@ Frame di testo contenenti un JSON con due campi stringa:
 
 ## Tipi di messaggio
 
-| type            | Direzione       | content                                  | Significato                     |
-|-----------------|-----------------|------------------------------------------|---------------------------------|
-| `ping`          | client → server | testo libero                             | verifica che il server risponda |
-| `pong`          | server → client | stesso testo del ping                    | risposta al ping                |
-| `audio_start`   | client → server | `pcm_s16le;sample_rate=16000;channels=1` | apre una sessione di ascolto    |
-| `audio_end`     | client → server | `""`                                     | chiude la sessione di ascolto   |
-| `transcription` | server → client | testo trascritto                         | sottotitolo di un segmento      |
-| `ack`           | server → client | `audio_start` oppure `audio_end`         | conferma ricezione del comando  |
-| `error`         | server → client | descrizione dell'errore                  | vedi sezione Errori             |
+| type                  | Direzione       | content                                  | Significato                                              |
+| --------------------- | --------------- | ---------------------------------------- | -------------------------------------------------------- |
+| `ping`                | client → server | testo libero                             | Verifica che il server risponda.                         |
+| `pong`                | server → client | stesso testo del ping                    | Risposta al ping.                                        |
+| `audio_start`         | client → server | `pcm_f32le;sample_rate=16000;channels=1` | Richiede l’apertura di una sessione audio.               |
+| `audio_end`           | client → server | stringa vuota                            | Segnala che non arriverà altro audio per la sessione.    |
+| `transcription`       | server → client | testo completo corrente                  | Aggiornamento della trascrizione, ancora modificabile.   |
+| `transcription_final` | server → client | testo completo definitivo                | Conclude con successo la sessione.                       |
+| `ack`                 | server → client | `audio_start` oppure `audio_end`         | Conferma l’accettazione del comando.                     |
+| `error`               | server → client | descrizione dell’errore                  | Segnala un comando rifiutato o un errore della sessione. |
 
-## Formato audio (frame binari)
-- PCM signed 16 bit, little-endian
-- 16.000 Hz, mono
-- 1 secondo = 32.000 byte
-- Dimensione dei frame libera: il server non fa assunzioni sui chunk
+## Formato audio
+
+I messaggi binari contengono esclusivamente campioni audio:
+
+- PCM float 32 bit, little-endian.
+- Frequenza di campionamento: 16.000 Hz.
+- Un solo canale, mono.
+- Nessuna intestazione WAV.
+- Un secondo di audio corrisponde a 32.000 byte.
+- Ogni messaggio contiene un numero positivo e pari di byte.
+- La dimensione dei messaggi può variare: non corrisponde necessariamente a una parola, una frase o una finestra di trascrizione.
+- Formato e frequenza rimangono invariati per tutta la sessione.
 
 ## Sequenza di una sessione
 
-```
-client                                server
-  │── audio_start (formato) ────────────►│
-  │◄──────────────────────── ack ────────│
-  │── [binario] ───────────────────────►│
-  │── [binario] ───────────────────────►│  ogni 5 s di audio (160.000 byte):
-  │◄────────────── transcription ────────│  il server trascrive un segmento
-  │── [binario] ───────────────────────►│
-  │── audio_end ───────────────────────►│
-  │◄────────────── transcription ────────│  ultimo pezzo rimasto
-  │◄──────────────────────── ack ────────│
+```text
+client                                      server
+  │── audio_start ───────────────────────────►│
+  │◄──────────────────── ack: audio_start ────│
+  │── [audio binario] ───────────────────────►│
+  │── [audio binario] ───────────────────────►│
+  │◄──────────────────── transcription ───────│
+  │── [audio binario] ───────────────────────►│
+  │◄──────────────────── transcription ───────│
+  │── audio_end ─────────────────────────────►│
+  │◄──────────────────── ack: audio_end ──────│
+  │                                           │ elabora l’audio restante
+  │◄──────────────────── transcription_final  │
 ```
 
-## Regole
-1. I frame binari sono accettati **solo** tra `audio_start` e `audio_end`.
-2. Una sola sessione alla volta per connessione.
-3. Il server divide l'audio in segmenti da **5 secondi** (160.000 byte),
-   in base ai byte ricevuti e non al numero di frame.
-4. Le trascrizioni arrivano **nello stesso ordine** dei segmenti.
+## Apertura e chiusura
+
+1. Il client invia `audio_start` e attende il relativo `ack` prima di inviare audio.
+2. Il server conferma l’apertura soltanto quando è pronto a ricevere audio per la trascrizione.
+3. Il client invia i messaggi binari nell’ordine temporale dei campioni.
+4. Con `audio_end`, il client termina l’invio dell’audio.
+5. L’ack di `audio_end` conferma il comando, non il completamento della trascrizione.
+6. Il server completa l’elaborazione e invia esattamente un `transcription_final`, anche se il testo risultante è vuoto.
+7. Il client può iniziare una nuova sessione soltanto dopo il risultato finale o la conclusione della sessione per errore.
+
+## Gestione delle trascrizioni sul client
+
+Ogni `transcription` contiene tutto il testo corrente della sessione.
+
+Il client deve sostituire il testo precedente, senza concatenare gli aggiornamenti.
+
+Esempio:
+
+```text
+Primo aggiornamento:    "Vedo una"
+Secondo aggiornamento:  "Vedo un albero"
+Risultato finale:       "Vedo un albero davanti a me."
+```
+
+Anche `transcription_final` sostituisce il testo corrente.
+
+All’apertura di una nuova sessione il client azzera il testo corrente, oppure archivia separatamente il risultato precedente.
+
+## Elaborazione sul server
+
+Il server converte progressivamente i campioni PCM a 16 bit in campioni floating-point normalizzati e li inserisce nel flusso di trascrizione.
+
+Le finestre di elaborazione sono gestite dal motore di streaming. Non esiste una corrispondenza uno-a-uno fra messaggi audio ricevuti e aggiornamenti testuali.
+
+La frequenza degli aggiornamenti non costituisce una garanzia di tempo di risposta.
+
+## Limiti della prima implementazione
+
+- Una sola sessione attiva o in completamento.
+- Durata massima della sessione: 30 secondi di audio, pari a 960.000 byte.
+- Il limite riguarda l’audio ricevuto, non il tempo trascorso dall’apertura della sessione.
+- Il client invia `audio_end` entro questo limite.
+- Il superamento del limite interrompe la sessione con un errore.
 
 ## Errori
 
-| content                       | Causa                                       |
-|-------------------------------|---------------------------------------------|
-| `Messaggio JSON non valido`   | il frame di testo non è un JSON valido      |
-| `formato audio non valido`    | content di `audio_start` diverso dal formato|
-| `segmento non iniziato`       | frame binario senza `audio_start` prima     |
-| `tipo di messaggio non supportato` | `type` sconosciuto                     |
+| content                            | Comportamento                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `Messaggio JSON non valido`        | Il messaggio viene rifiutato; lo stato della sessione non cambia.                                      |
+| `tipo di messaggio non supportato` | Il messaggio viene rifiutato; lo stato non cambia.                                                     |
+| `formato audio non valido`         | La richiesta di apertura viene rifiutata.                                                              |
+| `sessione già attiva`              | Il nuovo `audio_start` viene rifiutato; la sessione corrente continua.                                 |
+| `sessione in completamento`        | Il nuovo `audio_start` viene rifiutato; il client deve attendere l’esito della sessione corrente.      |
+| `nessuna sessione audio aperta`    | Audio binario o `audio_end` vengono rifiutati perché la ricezione non è attiva.                        |
+| `chunk PCM non valido`             | La sessione viene interrotta perché il messaggio binario è vuoto o contiene un numero dispari di byte. |
+| `limite audio superato`            | La sessione viene interrotta.                                                                          |
+| `Whisper non disponibile`          | La richiesta di apertura viene rifiutata.                                                              |
+| `errore di trascrizione`           | La sessione viene interrotta.                                                                          |
+
+Quando una sessione viene interrotta, il server annulla il lavoro corrente e libera le risorse della sessione prima di inviare l’errore. Non invia un risultato finale di successo per quella sessione.
+
+Dopo un errore che interrompe la sessione, il client smette di inviare il relativo audio. Un nuovo tentativo richiede un nuovo `audio_start`.
+
+## Disconnessione
+
+Se la connessione si interrompe, il server annulla la trascrizione corrente e libera le risorse della sessione.
+
+La riconnessione non riprende automaticamente l’audio precedente.
 
 ## Storico versioni
-- **v1.0** — sessione unica `audio_start`/`audio_end`, segmentazione lato server.
+
+- **v2.0** — Trascrizione progressiva, aggiornamenti testuali completi e sostitutivi, risultato finale esplicito.
+- **v1.0** — Sessione `audio_start`/`audio_end` con segmentazione lato server descritta ogni 5 secondi.

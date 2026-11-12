@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'dart:developer' as developer;
 
-import 'package:ecoeye_server/server/features/ecoeye_websocket_module.dart';
+import 'package:ecoeye_server/server/features/asr/whisper_transcriber.dart';
+import 'package:ecoeye_server/server/features/network/ecoeye_websocket_module.dart';
 
 
 /// Gestisce l'avvio e l'arresto del server HTTP di EcoEye.
@@ -17,7 +18,13 @@ class EcoeyeServerManager {
   HttpServer? server;
 
   /// Modulo responsabile della gestione delle connessioni WebSocket.
-  final EcoeyeWebsocketModule websocketModule = EcoeyeWebsocketModule();
+  late final EcoeyeWebsocketModule websocketModule;
+
+  final WhisperTranscriber transcriber = WhisperTranscriber();
+
+  EcoeyeServerManager(){
+    websocketModule = EcoeyeWebsocketModule(transcriber);
+  }
 
   
   /// Avvia il server HTTP sulla porta 8080.
@@ -27,9 +34,12 @@ class EcoeyeServerManager {
   ///
   /// Le richieste ricevute vengono inoltrate al modulo WebSocket.
   Future<void> startServer() async {
+
     if(server != null){
       return;
     }
+
+    await transcriber.initialize();
 
     server = await HttpServer.bind(
       InternetAddress.anyIPv4,

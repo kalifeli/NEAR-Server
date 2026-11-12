@@ -1,4 +1,5 @@
 import 'package:ecoeye_server/server/features/ecoeye_server_view_model.dart';
+import 'package:ecoeye_server/tool/whisper_audio_test.dart';
 import 'package:flutter/material.dart';
 
 class ScreenServer extends StatefulWidget{
@@ -15,6 +16,12 @@ class ScreenServer extends StatefulWidget{
 class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver{
 
   final EcoeyeServerViewModel viewModel = EcoeyeServerViewModel();
+
+  bool _isTestingWhisper = false;
+  String _whisperStatus = 'Prova Whisper non avviata';
+  String _whisperText = '';
+
+
 
   @override
   void initState() {
@@ -40,6 +47,72 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
     viewModel.dispose();
 
     super.dispose();
+  }
+
+  Future<void> _runWhisperTest() async {
+  if (_isTestingWhisper) {
+    return;
+  }
+
+  setState(() {
+    _isTestingWhisper = true;
+    _whisperStatus = 'Avvio della prova…';
+    _whisperText = '';
+  });
+
+  try {
+    final text = await runWhisperAudioTest(
+      onStatus: (status) {
+        debugPrint('[Whisper test] $status');
+
+        if (!mounted) {
+          return;
+        }
+
+        setState(() {
+           _whisperStatus = status;
+        });
+      },
+      onText: (text) {
+        if (!mounted) {
+          return;
+        }
+
+        setState(() {
+          _whisperText = text;
+        });
+      },
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _whisperStatus = 'Prova completata';
+      _whisperText = text.trim().isEmpty
+          ? 'Nessun testo riconosciuto.'
+          : text;
+    });
+  } catch (error, stackTrace) {
+
+    debugPrint('[Whisper test] Errore: $error');
+    debugPrintStack(stackTrace: stackTrace);
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _whisperStatus = 'Errore: $error';
+    });
+  } finally {
+    if (mounted) {
+      setState(() {
+        _isTestingWhisper = false;
+        });
+      }
+    }
   }
 
   @override
@@ -125,6 +198,48 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
 
                       )
                     ),
+
+                    const SizedBox(height: 24),
+
+                    FilledButton(
+                      onPressed: _isTestingWhisper ? null : _runWhisperTest,
+                      child: Text(
+                        _isTestingWhisper
+                            ? 'PROVA WHISPER IN CORSO…'
+                            : 'PROVA WHISPER CON WAV',
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    Text(_whisperStatus),
+
+                    const SizedBox(height: 12),
+
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: SelectionArea(
+                        child: Text(
+                          _whisperText.isEmpty
+                              ? 'La trascrizione apparirà qui.'
+                              : _whisperText,
+                          softWrap: true,
+                          maxLines: null,
+                          overflow: TextOverflow.visible,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
 
                     // EVENTUALE ERRORE
                     if (viewModel.errorMessage != null)

@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
-import 'dart:developer' as developer;
 
 
 class WhisperTranscriber {

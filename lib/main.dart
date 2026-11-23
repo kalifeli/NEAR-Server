@@ -1,9 +1,20 @@
+
 import 'package:ecoeye_server/ui/screen_server.dart';
 import 'package:flutter/material.dart';
 
-void main() {
+void main(){
+//Future<void> main() async {
+
+  //WidgetsFlutterBinding.ensureInitialized();
+  
+  //final soundClassifier = SoundClassifier();
+
+  //await soundClassifier.initialize();
+
+
   runApp(const MyApp());
 }
+
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});

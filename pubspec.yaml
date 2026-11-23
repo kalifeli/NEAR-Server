@@ -35,6 +35,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   whisper_cpp_flutter_plus: ^0.5.1
+  tflite_flutter: ^0.12.1
 
 dev_dependencies:
   flutter_test:
@@ -60,6 +61,8 @@ flutter:
 
   assets:
     - assets/audio/prova.wav
+    - assets/models/yamnet.tflite
+    - assets/models/yamnet_label_list.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

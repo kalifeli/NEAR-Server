@@ -8,9 +8,13 @@ class WhisperTranscriber {
 
   WhisperEngine? _engine;
 
-  StreamController<Uint8List>? _audioController;
+  String? _vadModelPath;
+
+  StreamController<Float32List>? _audioController;
 
   WhisperStreamTask? _task;
+
+  final int sampleRate = 48000;
 
   Future<void> initialize() async{
 
@@ -19,6 +23,19 @@ class WhisperTranscriber {
     }
 
     final models = WhisperModelManager();
+/*
+    const descriptor = WhisperModelDescriptor(
+      id: 'small',
+      fileName: 'ggml-small.bin',
+      url: 'https://huggingface.co/ggerganov/whisper.cpp/'
+          'resolve/main/ggml-small.bin',
+      sha256:
+          '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b',
+      approximateBytes: 487601967,
+      languageScope: WhisperModelLanguageScope.multilingual,
+      purpose: WhisperModelPurpose.transcription,
+    );
+*/
     const descriptor = WhisperModelCatalog.base;
 
     try{
@@ -36,6 +53,21 @@ class WhisperTranscriber {
         throw StateError("Modello Whisper non disponibile");
       }
 
+      const vadDescriptor = WhisperModelCatalog.sileroVad;
+
+      var vadModel = await models.findCatalogModel(vadDescriptor);
+
+      if (vadModel == null) {
+        await models.downloadCatalogModel(vadDescriptor).drain<void>();
+        vadModel = await models.findCatalogModel(vadDescriptor);
+      }
+
+      if (vadModel == null) {
+        throw StateError('Modello VAD non disponibile');
+      }
+
+      _vadModelPath = vadModel.path;
+
       _engine = await WhisperEngine.load(model.path);
 
     }finally{
@@ -43,51 +75,33 @@ class WhisperTranscriber {
     }
   }
 
-  Float32List decodePcmFloat32(Uint8List bytes){
-    if(bytes.isEmpty || bytes.length % 4 != 0){
-      throw FormatException("Chunk PCM non valido");
-    }
-
-    final data = ByteData.sublistView(bytes);
-
-    final samples = Float32List(bytes.length ~/ 4);
-
-    for(int i = 0; i < samples.length; i++){
-      // Ricostruiamo il numero associato al campione di 4 byte
-      final sample = data.getFloat32(i*4, Endian.little);
-
-      if(!sample.isFinite || sample < -1 || sample > 1){
-        throw FormatException('Campione PCM non valido');
-      }
-
-      samples[i] = sample;
-    }
-
-    return samples;
-  }
-
-  Stream<RecordingChunk> decodeAudioStream(
-    Stream<Uint8List> chunks
+  Stream<RecordingChunk> createRecordingChunkStream(
+    Stream<Float32List> chunkStream
   ) async* {
-    await for (final bytes in chunks){
-      final samples = decodePcmFloat32(bytes);
 
-      //produciamo il blocco richiesto da whisper
-      yield RecordingChunk(samples, 16000); // yield inserisce questo oggetto nel flusso in uscita, non termina la funzione.
+    await for (final samples in chunkStream) {
+      yield RecordingChunk(samples, sampleRate);
     }
+
   }
 
 
-  WhisperStreamTask transcribeStream(Stream<RecordingChunk> audio){
+
+  WhisperStreamTask transcribeStream(Stream<RecordingChunk> chunkStream){
     final engine = _engine;
+    final vadModelPath = _vadModelPath;
 
     if(engine == null){
       throw StateError("Whisper non inizializzato");
     }
 
     return engine.transcribeStream(
-      audio,
-      options: const TranscribeOptions(language: 'it')
+      chunkStream,
+      options: TranscribeOptions(
+        language: 'it',
+        enableVad: true,
+        vadModelPath: vadModelPath,
+        )
       );
   }
 
@@ -117,12 +131,12 @@ class WhisperTranscriber {
       throw StateError('Sessione Whisper già aperta');
     }
 
-    final controller = StreamController<Uint8List>(); // Possiamo immaginare un oggetto Uint8List come un Chunk flaot 32. Ogni evento dello stream è quindi un chunk audio
+    final controller = StreamController<Float32List>(); // Possiamo immaginare un oggetto Uint8List come un Chunk flaot 32. Ogni evento dello stream è quindi un chunk audio
 
     try{
+      final recordingChunkStream = createRecordingChunkStream(controller.stream);
 
-      final audio = decodeAudioStream(controller.stream);
-      final task = transcribeStream(audio);
+      final task = transcribeStream(recordingChunkStream);
 
       final Future<WhisperStreamUpdate> risultatoFuturo = task.result;
 
@@ -144,7 +158,7 @@ class WhisperTranscriber {
     }
   }
 
-  void addAudioChunk(Uint8List bytes){
+  void addAudioChunk(Float32List chunk){
 
     final controller = _audioController;
 
@@ -152,7 +166,7 @@ class WhisperTranscriber {
       throw StateError("Audio controller non inizializzato");
     }
 
-    controller.add(bytes);
+    controller.add(chunk);
   }
 
   Future<WhisperStreamUpdate> endSession() async{
@@ -190,9 +204,6 @@ class WhisperTranscriber {
     }
 
   }
-
-
-
 
   void dispose(){
 

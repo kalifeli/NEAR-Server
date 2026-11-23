@@ -122,6 +122,4 @@ class EcoeyeServerViewModel extends ChangeNotifier{
     notifyListeners();
   }
 
-
-
 }

@@ -2,19 +2,23 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:ecoeye_server/server/features/asr/whisper_transcriber.dart';
+import 'package:ecoeye_server/server/features/audio/pcm_decoder.dart';
 import 'package:ecoeye_server/server/features/network/websocket_message.dart';
+import 'package:ecoeye_server/server/features/sound_recognition/sound_classifier.dart';
 import 'dart:io';
 import 'dart:developer' as developer;
 
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 
 class EcoeyeWebsocketService {
-  static const String audioFormat = 'pcm_f32le;sample_rate=16000;channels=1';
+  static const String audioFormat = 'pcm_f32le;sample_rate=48000;channels=1';
 
   // R = f_s * b/8 * T * C = 16000 * 4 * 30 * 1 -> segmento massimo pari a 30 s
   static const int maxSegmentBytes = 1920000;
 
   final WhisperTranscriber transcriber;
+
+  final SoundClassifier soundClassifier = SoundClassifier();
 
   EcoeyeWebsocketService(this.transcriber);
 
@@ -104,7 +108,7 @@ class EcoeyeWebsocketService {
 
                   transcriptionSubscription = transcriber.listenToUpdates(
                     onUpdate: (update){
-                      onOutputStreamUpdate(socket, update);
+                      onWhisperOutputStreamUpdate(socket, update);
                     }, 
                     onError: (error, stackTrace){
                       receivingAudio = false;
@@ -112,6 +116,8 @@ class EcoeyeWebsocketService {
                       onOutputStreamError(socket, error, stackTrace);
                     }
                   );
+
+
 
                 }catch(error){
 
@@ -162,9 +168,7 @@ class EcoeyeWebsocketService {
         }else if(frame is List<int>){
 
           developer.log('[WebSocket] RX AUDIO: ${frame.length} byte',);
-
-          final Uint8List bytes = Uint8List.fromList(frame.cast<int>());
-
+  
           if(!receivingAudio){
             sendMessage(
               socket, 
@@ -187,7 +191,12 @@ class EcoeyeWebsocketService {
             await transcriber.cancelSession();
           }
           else{
-            transcriber.addAudioChunk(bytes);
+
+            final bytes = Uint8List.fromList(frame);
+
+            final samples = decodePcmFloat32(bytes);
+
+            transcriber.addAudioChunk(samples);
           }
 
         }
@@ -206,7 +215,7 @@ class EcoeyeWebsocketService {
     }
   }
 
-  void onOutputStreamUpdate(WebSocket socket, WhisperStreamUpdate update){
+  void onWhisperOutputStreamUpdate(WebSocket socket, WhisperStreamUpdate update){
 
     if(socket.readyState != WebSocket.open){
       return;
@@ -230,6 +239,21 @@ class EcoeyeWebsocketService {
       socket, 
       MessageType.error, 
       "Errore durante la trascrizione $error"
+      );
+  }
+
+  void onYamnetOutputStreamUpdate(WebSocket socket, WhisperStreamUpdate update){
+
+    if(socket.readyState != WebSocket.open){
+      return;
+    }
+
+    final MessageType messageType = update.isFinal ? MessageType.transcriptionFinal : MessageType.transcription;  
+
+    sendMessage(
+      socket, 
+      messageType, 
+      update.text
       );
   }
 }

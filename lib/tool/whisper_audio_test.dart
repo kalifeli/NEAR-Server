@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:ecoeye_server/server/features/audio/pcm_decoder.dart';
 import 'package:flutter/services.dart';
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 
@@ -77,7 +78,7 @@ Future<String> runWhisperAudioTest({
         );
       }
 
-      transcriber.addAudioChunk(bytes);
+      transcriber.addAudioChunk(decodePcmFloat32(bytes));
 
       // Simula l'arrivo progressivo dell'audio.
       await Future<void>.delayed(

@@ -1,0 +1,672 @@
+PAGINA 1
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+ 1
+Lezione 3.3
+Gestione dello 
+stato e degli 
+eventi
+11
+Karn evil 9 - Emerson Lake and Palmer
+
+PAGINA 2
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Perché una UI dichiarativa?
+La programmazione desktop, così come quella nativa su Android o 
+iOS, segue un paradigma di programmazione imperativo
+● costruzione manuale della UI
+● la UI viene modiﬁcata in modo programmatico (con qualche 
+eccezione relativo all’uso di LiveData)
+Flutter utilizza un paradigma dichiarativo:  è necessario descrivere 
+solo lo stato corrente, mentre il framework si occupa di gestire gli 
+eventuali cambiamenti nella UI
+22222
+PAGINA 3
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Come descrivere cambiamenti nella UI?
+Secondo l’approccio imperativo 
+occorre recuperare un riferimento a 
+b (es: ﬁndViewById), per poi invocare 
+metodi per mutarlo 
+33333
+// Imperative style 
+b.setColor(red)
+b.clearChildren()
+ViewC c3 = new ViewC(...) 
+b.add(c3)
+
+PAGINA 4
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Come descrivere cambiamenti nella UI?
+Secondo l’approccio dichiarativo, la 
+dichiarazione di una UI è immutable. Per 
+cambiare la UI una view (widget) esegue un 
+rebuild che la ricostruisce. Il framework si 
+occupa di mantenere lo stato se 
+necessario.
+44444
+// Declarative style 
+return ViewB( 
+  color: red, 
+  child: ViewC(...), 
+)
+
+PAGINA 5
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Approccio reattivo
+Ciò richiede anche un approccio reattivo nella gestione degli eventi:
+● Derivato dal lavoro svolto da Facebook per il framework React
+● Flutter gestisce un tree di widget (come le components in React) a 
+cui corrisponde un tree di oggetti. Se un widget cambia, viene 
+aggiornato tutto il subtree corrispondente in modo dinamico
+● Il metodo build() degli widget fondamentalmente si occupa di 
+generare una UI a partire da uno “stato”: UI = f(stato)
+55555
+PAGINA 6
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Android Development with KotlinProgrammazione mobile 6
+Gestire lo stato
+6666
+PAGINA 7
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Gestire lo stato
+L ’approccio alla base di Flutter si basa sul concetto di “stato”, da cui 
+discendono due tipi di widget:
+● StatelessWidget: senza informazioni sullo stato
+● StatefulWidget: con uno stato
+Il loro funzionamento di base è identico, e vengono ridisegnati a 
+schermo ad ogni frame. Lo Stateful però ha un oggetto State che 
+memorizza i dati tra diversi frame ed è capace di ripristinarli
+77777
+PAGINA 8
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+StatelessWidget
+Utili per le componenti di interfaccia che non dipendono da altro che 
+dalla loro conﬁgurazione, ad esempio:
+● un’immagine statica, un logo, un’icona che non cambierà
+● un titolo, una bar che rimarrà ﬁssa durante l’esecuzione
+88888
+Text(
+  'I like Flutter!' ,
+  style: TextStyle(fontWeight: FontWeight.bold),
+);
+Lo widget Text estende 
+StatelessWidget in quanto non 
+prevede uno stato
+PAGINA 9
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+StatelessWidget
+99999
+Esempio app con Stateless widget
+PAGINA 10
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+StatefulWidget
+Utili per le componenti di interfaccia che dipendono da informazioni 
+di stato.
+● Una lista che viene aggiornata grazie ad una chiamata http
+● Un testo aggiornato dinamicamente
+Regola: se uno widget può cambiare (ad esempio a seguito di 
+un’interazione), è Stateful. Il suo parent potrebbe comunque essere 
+Stateless se non reagisce a cambiamenti.
+1010101010
+PAGINA 11
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Per costruire uno widget Stateful occorre:
+● Dichiarare uno widget MyWidget con extends StatefulWidget 
+● Effettuare l’override di createState() per ritornare un’istanza di 
+una classe _MyWidgetState che estende State<MyWidget> 
+● Deﬁnire lo widget vero e proprio all’interno del metodo build() di 
+_MyWidgetState
+StatefulWidget
+1111111111
+PAGINA 12
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+StatefulWidget
+Esempio di Widget con Text dinamico:
+● 
+1212121212
+class SampleAppPage extends StatefulWidget {
+  SampleAppPage({Key key}) : super(key: key);
+  @override 
+  _SampleAppPageState createState() => _SampleAppPageState();
+}
+class _SampleAppPageState extends State<SampleAppPage> {
+  // Default placeholder text. 
+  String textToShow = 'I Like Flutter' ;
+  void _updateText() {
+    setState(() {
+      // Update the text. 
+      textToShow = 'Flutter is Awesome!' ;
+    });
+  }
+  
+@override
+  Widget build(BuildContext 
+context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Sample App' ),
+      ),
+      body: Center(child: 
+Text(textToShow)),
+      floatingActionButton:  
+FloatingActionButton(
+        onPressed: _updateText,
+        tooltip: 'Update Text' ,
+        child: Icon(Icons.update),
+      ),
+    );
+  }
+}
+PAGINA 13
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Per aggiungere o rimuovere dinamicamente elementi di interfaccia 
+l’approccio è simile: non serve utilizzare metodi .addChild() o 
+.removeChild(), ma basta dichiarare uno StatefulWidget che 
+costruisce l’interfaccia in un determinato modo (ad esempio con o 
+senza uno widget) sulla base di una variabile di layout
+StatefulWidget: modiﬁca di struttura
+1313131313
+PAGINA 14
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+StatefulWidget
+1414141414
+class SampleAppPage extends 
+StatefulWidget {
+  SampleAppPage({Key? key}) : 
+super(key: key);
+  @override 
+  _SampleAppPageState createState() 
+=> _SampleAppPageState();
+}
+class _SampleAppPageState extends 
+State<SampleAppPage> {
+  // Default value for toggle. 
+  bool toggle = true;
+  void _toggle() {
+    setState(() {
+      toggle = !toggle;
+    });
+  }
+ Widget _getToggleChild() {
+    if (toggle) {
+      return Text('Toggle 
+One');
+    } else {
+      return ElevatedButton(
+        onPressed: () {},
+        child: Text('Toggle 
+Two'),
+      );
+    }
+  }
+@override
+  Widget build(BuildContext 
+context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Sample App' ),
+      ),
+      body: Center(
+        child: _getToggleChild(),
+      ),
+      floatingActionButton:  
+FloatingActionButton(
+        onPressed: _toggle,
+        tooltip: 'Update Text' ,
+        child: Icon(Icons.update),
+      ),
+    );
+  }
+}
+PAGINA 15
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Gli StatefulWidget non hanno bisogno del metodo build(), in quanto la loro 
+interfaccia è costruita per mezzo dell’oggetto State
+● per mutare uno State, occorre eseguire setState()
+● questo segnala al framework che occorre ridisegnare l’interfaccia, cosa 
+che avviene tramite la chiamata automatica al build() dello State
+Alcune caratteristiche di Dart rendono questo approccio molto eﬃciente. In 
+particolare, il suo garbage collector è estremamente ottimizzato per la rapida 
+distruzione di molti oggetti. Qui per altre motivazioni
+StatefulWidget
+1515151515
+PAGINA 16
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Esempio di widget con stato
+StatefulWidget
+1616161616
+
+PAGINA 17
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Nel caso in cui abbiamo diversi widget 
+annidati l’uno nell’altro, per permettere 
+ai children di accedere ai dati, occorre 
+passarli esplicitamente nei loro 
+costruttori
+InheritedWidget
+1717171717
+@override 
+Widget build(BuildContext context){ 
+ return MySecondWidget(importantData);
+ } 
+PAGINA 18
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Nel caso in cui abbiamo diversi widget 
+annidati l’uno nell’altro, per permettere 
+ai children di accedere ai dati, occorre 
+passarli esplicitamente nei loro 
+costruttori
+InheritedWidget
+1818181818
+@override 
+Widget build(BuildContext context){ 
+ return MyThirdWidget(importantData);
+ } 
+PAGINA 19
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Nel caso in cui abbiamo diversi widget 
+annidati l’uno nell’altro, per permettere 
+ai children di accedere ai dati, occorre 
+passarli esplicitamente nei loro 
+costruttori
+InheritedWidget
+1919191919
+@override 
+Widget build(BuildContext context){ 
+ return MyFourthWidget(importantData);
+ } 
+PAGINA 20
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Sarebbe molto più pratico permettere 
+ad uno widget nella gerarchia di 
+accedere direttamente ai dati deﬁniti in 
+uno dei suoi parent
+InheritedWidget
+2020202020
+
+PAGINA 21
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Sarebbe molto più pratico permettere 
+ad uno widget nella gerarchia di 
+accedere direttamente ai dati deﬁniti in 
+uno dei suoi parent
+Possiamo farlo con un 
+InheritedWidget, che propaga in modo 
+eﬃciente dei dati lungo tutto il widget 
+tree
+InheritedWidget
+2121212121
+
+PAGINA 22
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+L ’InheritedWidget va dichiarato in cima alla gerarchia. All’interno, va dichiarata 
+una funzione “of” che consentirà ai children di accedere alle sue variabili 
+tramite il context:
+InheritedWidget
+2222222222
+class MyTopWidget extends InheritedWidget{
+final List<Color> colors; 
+....
+static MyTopWidget of(BuildContext context) { 
+return context.inheritedFromWidgetOfExactType(MyTopWidget) as MyTopWidget; 
+}
+PAGINA 23
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Nei children, per ottenere un riferimento alla variabile nel MyTopWidget 
+basterà scrivere:
+InheritedWidget
+2323232323
+//nel child widget 
+@override
+Widget build(BuildContext context){ 
+ var colors = MyTopWidget.of(context).colors; 
+ ... 
+}
+PAGINA 24
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Android Development with KotlinProgrammazione mobile 24
+Gestire gli eventi
+24242424
+PAGINA 25
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Rilevare eventi
+In Android si possono rilevare eventi su elementi di 
+interfaccia e gestirli speciﬁcando direttamente la callback 
+sull’attributo onClick di layout o in un listener.
+Su Flutter, possiamo usare attributi degli widget per l’evento 
+di click (tap o press) oppure usare degli speciﬁci widget di 
+GestureDetection
+2525252525
+PAGINA 26
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Widget che supportano event handling
+Se il widget supporta la rilevazione di eventi allora basterà passare la funzione 
+di callback da eseguire agli appositi attributi (e: onPressed, onLongPress)
+2626262626
+ElevatedButton( 
+    child: Text('Woolha.com'), 
+    onPressed: ()  { 
+      print('Pressed'); 
+    }, 
+    onLongPress: () {
+      print('Long press'); 
+    }, 
+  ) 
+PAGINA 27
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Caso generale: GestureDetector
+In tutti gli altri casi è possibile 
+utilizzare il widget GestureDetector 
+come wrapper del widget su cui 
+vogliamo rilevare dei gesti.
+I gesti rilevabili sono di vario tipo: 
+tap, drag, press, ...
+2727272727
+class SampleApp extends StatelessWidget { 
+  @override 
+  Widget build(BuildContext context) { 
+    return Scaffold( 
+      body: Center( 
+        child: GestureDetector( 
+          onTap: () { 
+            print('tap'); 
+          }, 
+          child: FlutterLogo( 
+            size: 200.0, 
+          ), 
+        ), 
+      ), 
+    ); 
+  } 
+}
+
+PAGINA 28
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Caso generale: GestureDetector
+● Tap
+○ onTapDown - A pointer that might cause a tap has contacted the screen at a particular 
+location.
+○ onTapUp - A pointer that triggers a tap has stopped contacting the screen at a particular 
+location.
+○ onTap - A tap has occurred.
+○ onTapCancel - The pointer that previously triggered the onTapDown won’t cause a tap.
+● Double tap
+○ onDoubleTap - The user tapped the screen at the same location twice in quick succession.
+● Long press
+○ onLongPress - A pointer has remained in contact with the screen at the same location for a 
+long period of time.
+2828282828
+PAGINA 29
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Caso generale: GestureDetector
+● Vertical drag
+○ onVerticalDragStart - A pointer has contacted the screen and might begin to move vertically.
+○ onVerticalDragUpdate - A pointer in contact with the screen has moved further in the vertical direction.
+○ onVerticalDragEnd - A pointer that was previously in contact with the screen and moving vertically is no 
+longer in contact with the screen and was moving at a speciﬁc velocity when it stopped contacting the 
+screen.
+● Horizontal drag
+○ onHorizontalDragStart - A pointer has contacted the screen and might begin to move horizontally.
+○ onHorizontalDragUpdate - A pointer in contact with the screen has moved further in the horizontal 
+direction.
+○ onHorizontalDragEnd - A pointer that was previously in contact with the screen and moving horizontally is 
+no longer in contact with the screen and was moving at a speciﬁc velocity when it stopped contacting 
+the screen.
+ 2929292929
+PAGINA 30
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Esempio
+Esempio di gestione di una lista con lo “swipe” per eliminare un singolo elemento
+3030303030
+ListView.builder( 
+          itemCount: items.length, 
+          itemBuilder: (context, index) { 
+            final item = items[index]; 
+            return Dismissible(
+              key: Key(item), 
+              onDismissed: (direction) { 
+                setState(() { items.removeAt(index); }); 
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$item dismissed'))); 
+              }, 
+              background: Container(color: Colors.red), 
+              child: ListTile(title: Text('$item')), 
+            ); 
+          }, 
+        ) 
+Rimuove l’item dalla lista
+Direzione dello swipe
+Key per 
+identiﬁcare 
+ogni singolo 
+item
+PAGINA 31
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Codelab: primo step                             1/3
+3131313131
+● Creare un progetto Flutter su Android Studio
+● Aggiungere la dipendenza english_words: ^4.0.0   ed 
+importare 'package:english_words/english_words.dart'
+● Visualizzare una MaterialApp con uno Scaffold che mostri 
+una Column ed un Text, dentro cui viene visualizzata una 
+parola random generata con WordPair.random()
+
+PAGINA 32
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Codelab: StatefulWidget                     2/3
+3232323232
+● Creare uno StatefulWidget RandomWords, che ritorna un 
+Text contenente una parola random
+● Incorporare questo nuovo widget nell’app precedente, al 
+posto del Text
+
+PAGINA 33
+Android Developer Fundamentals V2 
+This work is licensed under a Creative 
+Commons Attribution 4.0 International 
+License.
+Introduction to 
+Android
+Programmazione mobile
+Codelab: ListView                                3/3
+3333333333
+● Aggiungere al Widget una proprietà final _suggestions = <WordPair>[] che 
+conterrà una lista di parole. Aggiungere anche final _biggerFont = const 
+TextStyle(fontSize: 18) 
+● Costruire una funzione _buildSuggestions che ritorna un Widget. La 
+funzione crea la ListView con il costruttore builder. 
+○ se l’indice i è dispari, ritorna un’istanza di Divider() (ossia la linea di 
+separazione). 
+○ se l’indice i è pari, ritorna un ListTile che ha campo title con un Text che 
+include “_suggestion[i]” con uno style “_biggerFont”. 
+Se i>_suggestions.length, allora aggiungere 10 elementi a _suggestion 
+con _suggestions.addAll(generateWordPairs().take(10))

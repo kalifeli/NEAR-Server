@@ -1,0 +1,13 @@
+#!/bin/sh
+# Avvio dalla cartella del progetto, anche se il comando è richiamato altrove.
+set -eu
+cd "$(dirname "$0")/.."
+near_dart="${NEAR_DART:-$(command -v dart || true)}"
+if [ -z "$near_dart" ]; then
+    echo "Dart non trovato. Impostare NEAR_DART con il percorso dell'eseguibile Dart." >&2
+    exit 2
+fi
+# Usa direttamente l'SDK già installato, evitando aggiornamenti impliciti di Flutter.
+near_sdk="$(dirname "$near_dart")/cache/dart-sdk/bin/dart"
+if [ -x "$near_sdk" ]; then near_dart="$near_sdk"; fi
+exec "$near_dart" tool/near_wer.dart "$@"

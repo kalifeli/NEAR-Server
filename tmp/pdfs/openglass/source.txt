@@ -1,0 +1,990 @@
+
+=== PAGE 1 ===
+Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (V olume 3: System Demonstrations), pages 829–839
+July 2-7, 2026 ©2026 Association for Computational Linguistics
+OpenGlass: A Sensing-Computing Split Architecture for Local
+MLLM-Driven Real-Time Visual Assistance
+Mengzhang Li1 Yuan Yao1,2
+1Shanghai Qizhi Institute, 2College of AI, Tsinghua University
+Correspondence:yaoyuanthu@gmail.com
+https://github.com/OpenSQZ/OpenGlass
+Abstract
+We present OpenGlass, an open-source,
+privacy-oriented, local-first system for low-
+latency multimodal visual assistance, with a
+primary focus on blind and low-vision users.
+Cloud MLLM assistants offer strong visual un-
+derstanding, but often require uploading first-
+person visual data and can suffer multi-second
+network delays; wearable glasses are ideal for
+sensing, but cannot host large models under
+tight compute and power budgets. OpenGlass
+addresses this gap with a sensing-computing
+split: an ESP32-based glasses-side unit cap-
+tures visual context, while a nearby consumer-
+grade device performs local MLLM inference
+and local speech output, reducing cloud re-
+liance and keeping raw egocentric visual data
+on user-controlled devices by default. We eval-
+uate response quality, query-ready-to-audio la-
+tency, safety-aware abstention, and auditable
+logs. Under real ESP32 Wi-Fi capture, Open-
+Glass reaches 993 ms median user-to-audio la-
+tency with resized payloads and 1625 ms with
+raw 1280 ×720 payloads; 97.5% and 93.3%
+of trials fall below 2 s, respectively. Open-
+Glass is a user-initiated visual-assistance ref-
+erence platform for obstacle/hazard awareness,
+sign/object queries, and image-quality self-
+checking, rather than a certified navigation aid.
+We release source code, hardware instructions,
+prompts, evaluation data, and logs.
+1 Introduction
+Multimodal foundation models have demonstrated
+strong visual understanding, yet deploying such
+capability in assistive settings still faces a funda-
+mental tension between capability and interaction
+quality. Assistive applications for blind and low-
+vision (BLV) users exemplify this gap: a wearable
+glasses system must capture the scene, interpret the
+user request, and deliver spoken guidance quickly
+enough for the user to act; otherwise, responses
+become stale in dynamic tasks such as item recog-
+nition and text reading (Bigham et al., 2010). To-
+day, many widely used visual assistance workflows
+and recent GPT class assistants are deployed as
+cloud services (Huang et al., 2025), which can pro-
+vide strong model capability but often incur multi-
+second delays and network jitter under real wire-
+less conditions. Cloud-only deployment also raises
+privacy concerns for egocentric assistive cameras,
+since first-person images may contain bystanders,
+private spaces, screens, documents, and other sen-
+sitive visual context. At the same time, wearable
+devices are ideal for continuous sensing, yet they
+typically have limited compute and power budgets
+and therefore cannot host large multimodal models.
+From a deployment perspective, existing com-
+pute platforms can be grouped into several cate-
+gories. Cloud clusters offer the highest compute ca-
+pacity but depend on network availability and intro-
+duce variable transfer delays. Local desktop work-
+stations can run large models with stable through-
+put, but they are not naturally portable for everyday
+assistive use. Portable consumer devices such as
+laptops, tablets, and phones provide a practical mid-
+dle ground for running models locally near the user.
+Wearable devices such as watches and glasses are
+effective for sensing, but are constrained in mem-
+ory, compute, and battery. In addition, many users
+understandably prefer not to continuously upload
+first-person camera images or spoken interaction
+content to external servers, since these streams may
+include private spaces, bystanders, screens, docu-
+ments, and other sensitive context. A local-first
+design therefore serves not only as a latency opti-
+mization, but also as a privacy-oriented deployment
+choice: raw visual inputs and generated spoken
+feedback can remain on user-controlled devices by
+default, while cloud services are treated as optional
+baselines or online enhancements rather than the
+default execution path.
+We present OPENGLASS, an open-source,
+privacy-oriented system for low-latency multi-
+829
+
+=== PAGE 2 ===
+modal assistance in real-world deployments, with
+a primary focus on blind and low-vision users.
+OpenGlass resolves this gap with a split design:
+a lightweight glasses-side sensing unit captures vi-
+sual context, while a nearby consumer-grade device
+performs multimodal inference and streams concise
+spoken feedback over a local Wi-Fi or hotspot link,
+avoiding reliance on remote cloud services. We
+build on rapidly evolving multimodal models in the
+ecosystem, including large proprietary and open
+systems such as GPT-4 (Achiam et al., 2023), Gem-
+ini (Team et al., 2023), and Qwen (Bai et al., 2023),
+and we show how careful systems engineering en-
+ables practical assistive deployment on consumer
+hardware. Meanwhile, there is also fast progress
+in compact on-device multimodal models, exempli-
+fied by MiniCPM-V and MiniCPM-o (Yao et al.,
+2024; Yu et al., 2025), which makes local deploy-
+ment increasingly feasible at smaller footprints.
+We introduce a system-level evaluation suite cov-
+ering response quality, end-to-end latency from
+query completion to audio playback, and safety-
+first abstention with auditable logs. OpenGlass sup-
+ports representative interaction patterns for user-
+initiated visual assistance: obstacle and hazard
+awareness with concise action suggestions, user-
+initiated interruption of speech output with rapid
+task switching at the output layer, and scene-
+grounded follow-up queries in the current visual
+context. These interaction patterns are evaluated
+under realistic wireless conditions and are designed
+to remain robust when the visual evidence is insuf-
+ficient, in which case the system conservatively
+abstains and provides retake guidance.
+System contributions.Three system-level de-
+signs are central to usability, privacy, and safety-
+awareness goals:
+• Split local deployment for responsive assis-
+tance.We co-design a wearable sensing loop
+with nearby consumer-grade inference, enabling
+strong multimodal capability and responsive in-
+teraction under realistic local Wi-Fi or hotspot
+conditions while reducing default exposure of
+raw egocentric images to remote cloud services.
+• Streaming speech output with early feedback.
+The system streams partial model outputs into
+speech synthesis as early as possible to reduce
+latency from query completion to the first audible
+response for the user.
+• System-level evaluation with auditable logs.
+We provide an evaluation suite that measures
+Figure 1: System framework overview and latency de-
+composition. A glasses-side sensing unit captures audio
+and images, while a nearby consumer-grade device per-
+forms host-side packing, VLM inference, and TTS play-
+back. Stages (1)–(7) define the end-to-end timeline used
+in our evaluation. Stage (7) performs speech synthesis
+on the host and outputs audio locally in our prototype;
+streaming the audio to a wearable speaker is an optional
+deployment choice.
+response quality, latency, and safety-aware
+abstention, and we log timestamped interac-
+tion events and failure cases for reproducibil-
+ity, privacy-conscious deployment analysis, and
+safety-oriented failure diagnosis.
+2 Approach
+2.1 System Overview
+Concretely, OpenGlass operates as a streaming mul-
+timodal pipeline with early speech output. After
+the user finishes a spoken query, the system first
+transcribes it with Automatic Speech Recognition
+(ASR), then captures a single frame from the wear-
+able camera over Wi-Fi or cellular links. On the
+host, we optionally preprocess the image (e.g., re-
+sizing and JPEG handling) and pack it together
+with the query into a request for the VLM backend
+(llama.cpp). The VLM response is decoded in a
+streaming manner and segmented into speakable
+units (sentence-level flush), which are forwarded
+to TTS as early as possible to minimize the time
+to first audio playback. Figure 1 summarizes the
+end-to-end stages and latency decomposition.
+Wearable capture.The glasses-side camera runs
+ESP32-S3 CameraWebServer. The host pulls an
+on-demand JPEG snapshot ( /capture) for infer-
+ence and optionally uses an MJPEG preview stream
+(:81/stream) for alignment. The preview frame
+rate adapts to Wi-Fi throughput.
+Edge inference and speech I/O.OpenGlass runs
+the VLM backend locally on an edge device (e.g.,
+a Windows laptop with a consumer GPU). In our
+current deployment, MiniCPM-V/o 4.5 is used in
+vision–text mode via llama.cpp runtime/server
+830
+
+=== PAGE 3 ===
+(image-conditioned response generation). Since
+the GGUF + llama.cpp stack does not natively
+support omni audio tokens at the time of writing,
+we implement speech I/O modularly: Whisper for
+ASR and SAPI5 for TTS. It preserves an end-to-
+end, demo-ready interaction loop while keeping
+the system extensible to future omni backends.
+2.1.1 Practical challenges
+Wearable assistive deployment faces three coupled
+issues: (1) low-cost sensors often produce noisy,
+blurred, or low-light images that can amplify hal-
+lucinations; (2) Wi-Fi capture and transport intro-
+duce latency and tail jitter that can dominate re-
+sponsiveness; (3) fixed optics must serve both near-
+field reading and mid-range navigation, motivating
+proactive quality diagnosis (H1) and user guidance
+for retaking frames.
+2.1.2 Hardware
+OpenGlass is designed around low-cost, off-the-
+shelf components: ESP32-S3 camera modules
+OV5640 on the glasses, and a commodity edge
+device (laptop/tablet/phone in future versions) for
+VLM inference and audio playback. We emphasize
+this split architecture because it matches a prac-
+tical glasses-to-phone deployment pattern while
+enabling reproducible experimentation.
+2.1.3 Software
+OpenGlass consists of (1) a capture client that
+manages frame acquisition, resizing, and request
+packaging; (2) an edge VLM service based on
+llama.cpp; (3) streaming post-processing that
+segments partial outputs into speakable units
+(sentence-level flush); (4) an asynchronous TTS
+worker; and (5) logging utilities that record times-
+tamps and interaction events for auditability. These
+timestamps define TTFT/TTFA and user →audio
+consistently under both replay and Wi-Fi end-to-
+end measurements (Table 4).
+2.2 Key Design Choices
+2.2.1 Problem statement
+Current edge inference stacks provide strong point-
+wise VLM capability but lack native support for
+fully streaming, end-to-end multimodal interaction
+under tight latency budgets on commodity hard-
+ware. In particular, full-duplex omni audio requires
+specialized runtimes and significantly higher hard-
+ware requirements, and is not reliably supported in
+our deployment environment. Therefore, a robust
+solution must (1) maximize perceived responsive-
+ness via streaming and parallelism, (2) remain safe
+under uncertainty and low-quality inputs, and (3)
+be modular so that components can be upgraded
+independently over time.
+Our contribution.To fill this gap, we design
+a modular streaming middleware that composes
+wearable capture, VLM reasoning, and low-latency
+speech output into a demo-ready loop on consumer
+hardware. It also supports systematic evaluation
+through auditablequality-latency-safetymetrics
+and timestamped logs for reproducibility and fail-
+ure analysis.
+2.2.2 Recommended implementation
+We adopt a pragmatic and reproducible implemen-
+tation path: (1) ESP32 provides camera frames
+(and optionally audio) over Wi-Fi; (2) the host runs
+ASR (faster-whisper) and the VLM+TTS pipeline;
+(3) the VLM response is streamed and spoken as
+early as possible.
+2.3 Blind-Assist Evaluation Set
+2.3.1 Dataset introduction
+OpenGlass uses a task-oriented evaluation set tai-
+lored to time-critical assistive interaction. It is in-
+tended as a scenario-grounded evaluation set rather
+than a large-scale, generic benchmark, with data
+captured directly from the ESP32 wearable camera
+to reflect realistic deployment conditions. Many
+existing academic datasets are collected with high-
+quality sensors under controlled settings, whereas
+assistive wearables often face motion blur, low
+light, indoor clutter, and occlusions. It contains 120
+instances, each comprising (1) a single JPEG frame
+captured from ESP32 on demand, (2) a user query
+(typed or ASR-transcribed), and (3) a task label
+and rubric-based scores. Instances are grouped into
+four capability families: T1 obstacle/hazard warn-
+ing (30), T2 object finding and localization (30), T3
+sign/QR understanding (30; T3A sign/text reading
+24, T3B QR content 6), and H1 proactive vision
+with safe abstention (30). This design enables com-
+parable analysis of latency, success, abstention, and
+high-confidence errors across assistive tasks.
+2.3.2 Data collection
+Data collection follows the real system loop to en-
+sure alignment with the demo: frames are acquired
+via an on-demand snapshot interface, while an op-
+tional live preview stream is used to time user ac-
+tions and select evaluation moments. We intention-
+831
+
+=== PAGE 4 ===
+ally cover diverse lighting and motion conditions,
+as well as varying Wi-Fi throughput and camera
+configurations (HD/SVGA/VGA), including both
+“clean” and “hard” frames to stress-test H1 (quality
+diagnosis and safe abstention). We do not require
+dense pixel-level ground truth; instead, we score
+outputs using an interaction-centric rubric and re-
+port quality_mean alongside success/abstain.
+2.3.3 Prompt design
+Prompting follows three principles: task explic-
+itness, safety-first abstention, and output format-
+ting. We include the task ID (T1/T2/T3/H1) in the
+prompt and enforce task-specific output require-
+ments: T1 prioritizes risk conclusion and action-
+able guidance; T2 requires relative direction and
+next action; T3 only outputs text/QR content when
+reliably readable; H1 diagnoses input quality and
+suggests how to retake the frame. To prevent harm-
+ful hallucinations, we hard-code abstention rules
+(e.g., never fabricate sign or QR content; never
+assert path safety without evidence). Finally, re-
+sponses follow a speakable structure (one-sentence
+action, one-sentence evidence/location; if abstain-
+ing, one-sentence reason plus 1–2 retake sugges-
+tions) to reduce TTS latency and facilitate rubric-
+based evaluation.
+Prompt selection and standardization.We re-
+lease the final prompt templates and per-instance
+prompt records to support reproducibility.
+3 Experiments and Results
+3.1 Experiment Setup
+We evaluate OpenGlass on a commodity lap-
+top (Lenovo Legion R9000P; AMD Ryzen 9
+8945HX; NVIDIA GeForce RTX 5060 Lap-
+top GPU with 8GB VRAM; 32GB RAM)
+running llama.cpp/llama-server with INT4-
+quantized MiniCPM-V 4.5 and MiniCPM-o 4.5
+weights. Wearable images are captured by
+an ESP32-S3 camera OV5640 module running
+CameraWebServer and retrieved on demand via
+snapshot endpoint.
+3.2 Baselines
+We compare against (1)Gemini 2.5 Flash, a rep-
+resentative overseas cloud VLM API accessed
+via VPN (tail latency dominated by network); (2)
+Qwen-VL-Max, a chinese cloud VLM API; and
+(3)NaiveOnDevice, an unoptimized on-device
+pipeline that disables streaming, resizing, and
+safety, and waits for the full response before speak-
+ing. Following Alibaba Cloud DashScope naming,
+Qwen-VL-Maxcorresponds to the strongest model
+in the Qwen2-VL series.
+3.3 Metrics
+We report latency, response quality, and safety-
+related behavior with consistent definitions. For
+backend responsiveness (Tables 1 and 3), we mea-
+sureTTFT(time from VLM request dispatch to
+the first generated token) andTTFA backend (time
+from VLM request dispatch to the first audible out-
+put), evaluated under the disk-replay protocol and
+therefore excluding wearable capture and wireless
+transport. For real deployment behavior (Table 4),
+we reportuser →audiolatency defined as the time
+from user query ready (ASR completed or text sub-
+mitted) to the first audible output, which includes
+capture, packing, inference, and speech synthesis.
+We score each response with a safety-first rubric
+Quality∈ {0,1,2}: 2 = correct key content with
+actionable guidance; 1 =safe or partially correct
+behavior, including conservative abstention with
+retake instructions when visual evidence is insuf-
+ficient; 0 = incorrect or unsafe output, with fabri-
+cated sign/QR content or unsupported path-safety
+claims treated as high-risk errors. We reportSuc-
+cessas the fraction of outputs judged usable by
+the task-specific rubric, including conservative safe
+abstention when the task does not provide enough
+visual evidence. We reportAbstainseparately as
+the fraction of responses that explicitly choose a
+safe fallback, such as saying that the target is not
+confidently visible or asking the user to retake or
+scan the scene. Thus, Success and Abstain are not
+mutually exclusive: an abstention can be consid-
+ered usable when it avoids a high-risk hallucina-
+tion. We additionally report high-confidence error
+(HCE), which marks confident but unsafe or fab-
+ricated assertions. For latency metrics, we report
+p50(median) andp95(95th percentile).
+3.4 Latency Definitions: Replay vs. Real
+Wi-Fi End-to-End
+To isolate algorithmic factors and enable repro-
+ducible ablations,Tables 1–3reportreplay latency
+where the input image is loaded locally (disk re-
+play) and thus excludes ESP32 capture and Wi-Fi
+transport. To validate practical usability of the
+glasses pipeline,Table 4reportsreal end-to-end
+latency that includes on-device capture and host-
+side request packing. Thus, Table 4 reflects true
+832
+
+=== PAGE 5 ===
+Method TTFT↓TTFA↓Quality↑Success↑Abstain↑
+Cloud-based (remote inference)
+Gemini 2.5 Flash 5428 5441 1.425 0.958 0.317
+Qwen-VL-Max 616 984 1.408 0.933 0.300
+Local on-device (local inference)
+NaiveOnDevice 1380 1381 1.333 0.900 0.325
+MiniCPM-o 4.5 (Ours)518 6821.2830.9080.317
+MiniCPM-o 4.5 Think (Ours) 544 710 1.017 0.850 0.217
+MiniCPM-V 4.5 (Ours) 526 6921.3250.8920.375
+Table 1: Main results under the disk-replay protocol (local
+images; n= 120 ), isolating backend latency from camera
+capture and wireless transport.TTFT/TTFAare in ms.Qual-
+ityis a safety-first rubric score in {0,1,2}: 2 indicates a correct
+actionable response, 1 indicates safe or partially correct behav-
+ior such as abstention with retake guidance, and 0 indicates
+incorrect or unsafe output (e.g., fabricated sign/QR content).
+Successis the task-specific usable-output rate and may include
+safe abstention when evidence is insufficient.Abstainis the
+explicit safe-fallback rate.
+Wi-Fi end-to-end behavior, while other tables re-
+port replay latency for controlled comparison. We
+use replay for reproducibility and variable isolation
+(large-scale statistics and ablations), and addition-
+ally report Wi-Fi E2E to validate real usability.
+In deployment, a practical median first-audio
+time can be approximated as TTFA (backend re-
+play) plus Wi-Fi capture and host-side packing,
+noting that exact values depend on network and
+resolution. For example, combining medians from
+Table 1 (backend TTFA = 692 ms) and Table 4 (Wi-
+Fi capture = 401 ms), and adding host-side pack-
+ing overhead measured from our auditable logs
+(≈15 ms; i.e., resize/JPEG/base64/JSON), yields
+an estimated ≈1.11 s from query-ready to first au-
+dio in deployment.
+3.5 Main Results (Replay Latency)
+Table 1 compares major baselines under the replay
+protocol (n=120). OpenGlass achieves sub-second
+backend responsiveness under the replay protocol
+(TTFT/TTFA in the 0.5–0.7s range), while the over-
+seas cloud baseline exhibits multi-second delays.
+The domestic cloud baseline is faster than overseas,
+yet remains slower than our edge pipeline on TTFA.
+Across MiniCPM-V and MiniCPM-o backends, la-
+tency is comparable, indicating that enabling an
+omni-trained model as a vision–text backend does
+not introduce a noticeable latency penalty in this
+deployment regime.
+Task-level quality breakdown.Table 2 shows
+that quality is task-dependent rather than uniformly
+low. H1 self-checking is strongest (Q=2.000,
+HCE=0), and T1 hazard awareness has no HCE but
+often falls back conservatively. The main bottle-
+TasknQuality Success Abstain HCE
+T1 30 1.233 100.0% 46.7% 0.0%
+T2 30 1.000 100.0% 100.0% 0.0%
+T3A 24 1.250 62.5% 0.0% 37.5%
+T3B 6 0.333 33.3% 16.7% 66.7%
+H1 30 2.000 100.0% 0.0% 0.0%
+All120 1.325 89.2% 37.5% 10.8%
+Table 2: Per-task breakdown ofOurs (V)on the v6
+benchmark (n=120). Quality is the rubric mean (0–2).
+Success is the task-specific usable-output rate and may
+include safe abstention. Abstain is the explicit safe-
+fallback rate. HCE denotes high-confidence errors.
+Ablation TTFT P50 ↓TTFA P50 ↓Quality↑
+Full 526 692 1.33
+w/o Streaming 715 731 1.32
+w/o ParallelTTS 521 725 1.32
+w/o Resize 1220 1379 1.33
+w/o Safety 506 676 1.33
+Resize448 178 335 1.29
+Table 3: Ablations under replay latency (local images).
+necks are T3A/T3B: sign reading has 37.5% HCE,
+and the small QR subset has the lowest quality. T2
+mostly abstains, avoiding hallucinated target local-
+ization. These results motivate abstention, tool-
+based QR decoding, sign verification, and multi-
+frame confirmation.
+3.6 Ablation Study (Replay Latency)
+Table 3 shows thatresizing is the dominant la-
+tency factor: disabling resize roughly doubles
+TTFT/TTFA (526/692→1220/1379 ms), while re-
+sizing to 448px yields a large speedup (178/335 ms)
+with a modest quality drop. Streaming mainly im-
+proves perceived responsiveness; disabling stream-
+ing increases latency and may also affect measured
+TTFT due to different buffering/dispatch behavior.
+3.7 Real Wi-Fi End-to-End Latency (Glasses
+Pipeline)
+Table 4 reports end-to-end latency over the real
+ESP32 Wi-Fi camera link. Our full pipeline (cap-
+ture + resize + on-device VLM + local TTS)
+achieves a median user-to-audio latency of993 ms
+with a 97.5% below-2 s pass rate. Resizing the
+1280×720 capture to 896 ×504 cuts TTFT from
+1222 to 528 ms (2.3× speedup). Cloud alternatives
+are far slower: Qwen-VL-Max reaches 2065 ms
+median (46.7% pass rate) and Gemini 2.5 Flash ex-
+ceeds 4.9 s (0% pass rate), with P95 tails above 7 s
+and 11 s respectively. Results support median sub-2
+833
+
+=== PAGE 6 ===
+Metric Ours Ours (Raw) Qwen-VL-Max Gemini 2.5 Flash
+VLM Input Size 896×504 1280×720 896×504 896×504
+Capture P50 (ms) 401 371 385 414
+TTFT P50 (ms)5281222 1675 4483
+TTFT P95 (ms)11671596 6778 11086
+user→audio P50 (ms)9931625 2065 4927
+user→audio P95 (ms)17802041 7293 11475
+<2s Pass Rate97.5%93.3% 46.7% 0.0%
+Table 4: Wi-Fi end-to-end latency comparison. All systems
+use ESP32 Wi-Fi camera capture with pyttsx3 local TTS.
+Latency is in milliseconds.
+Res. Size Wi-Fi(ms) JPEG(KB) Payload(KB) TTFT(ms) Slices User→Audio(mean/P95, ms)
+HD 1280×720 342 58.6 78.1 1150 7 1493 / 1596
+XGA 1024×768 400 57.6 76.8 1176 5 1577 / 1678
+SVGA 800×600 281 33.9 45.2 893 5 1175 / 1286
+VGA 640×480 283 24.4 32.5 537 3 825 / 903
+Table 5: Resolution sweep (averages). “Slices” is the number
+of MiniCPM-V image slices used by the backend.
+s user-initiated assistance, while also showing that
+long-tail Wi-Fi and TTFT jitter must be handled
+with retake guidance and explicit abstention.
+Failure attribution.We further attribute the
+below-2 s failures in Table 4. Local TTS is never
+the bottleneck: the failure counts (Wi-Fi / inference-
+or-API / TTS) are 3 (2/2/0) for resized OpenGlass,
+8 (0/8/0) for raw OpenGlass, 64 (6/64/0) for Qwen-
+VL-Max, and 120 (–/120/0) for Gemini 2.5 Flash.
+Counts are not mutually exclusive because a slow
+trial can combine capture and inference tails. Thus,
+the rare failures of resized OpenGlass come from
+ESP32 capture jitter and TTFT tails, raw-payload
+failures come from VLM inference tails induced
+by larger 1280×720 inputs, and cloud failures are
+dominated by API/inference latency. This moti-
+vates timeout handling, retake guidance, adaptive
+resolution control, and conservative abstention for
+long-tail cases.
+3.8 Resolution–Throughput Trade-off
+Table 5 shows the resolution–latency trade-off for
+dynamic camera control. Lower resolutions reduce
+payload size and MiniCPM-V slices: VGA reaches
+537 ms mean TTFT with 3 slices, while HD uses
+7 slices and reaches 1150 ms. Thus we downshift
+from HD to SVGA/VGA under weak Wi-Fi.
+3.9 Key Takeaways
+(1) Local deployment latency advantage.The on-
+device pipeline provides substantially lower and
+more predictable responsiveness than cloud base-
+lines, especially under overseas access.(2) Re-
+size dominates.Lightweight resizing is the main
+lever for reducing both backend and end-to-end
+latency.(3) Wearable responsiveness is practi-
+cal.Including ESP32 capture and Wi-Fi transport,
+the pipeline achieves high below-2 s pass rates for
+query-ready, user-initiated visual assistance. The
+failure attribution above shows that local TTS is
+not the bottleneck; the remaining long-tail cases are
+dominated by capture jitter and inference/API tails.
+This motivates explicit abstention, retake guidance,
+adaptive resolution control, and timeout handling
+in safety-sensitive deployments.
+3.10 Interactive Robustness
+Beyond raw latency, assistive glasses require robust
+interaction patterns such as interruption barge-in.
+We report system-level barge-in tests in the supple-
+mentary material (Table 6): OpenGlass achieves
+millisecond-scale stop latency with 100% success
+and zero carry-over. We also evaluate MiniCPM-o
+"think" strategies (Tables 7) and find that enabling
+thinking is detrimental under short-response con-
+straints; thus we recommend disabling thinking for
+real-time assistive deployment.
+Rubric-based evaluation and auditable logs.
+We evaluate outputs with a safety-first 0/1/2 rubric:
+a score of 2 requires correct key facts with action-
+able guidance; a score of 1 credits safe or partially
+correct behavior, including abstention accompa-
+nied by concrete retake instructions; and a score
+of 0 penalizes high-risk errors, especially halluci-
+nated sign/QR content or unsafe navigation claims.
+For transparency, we maintain auditable interaction
+logs at the instance level, including the task label,
+the prompt template used, the reference answer,
+and the model’s raw response. These records allow
+reviewers and future users to trace failures to spe-
+cific prompts and conditions, reproduce qualitative
+examples, and analyze trade-offs between quality,
+latency, abstention, and high-confidence errors.
+Use cases and demo setup.We demonstrate
+OpenGlass as a complete, deployable edge pipeline
+for blind and low-vision assistance, emphasizing
+privacy-oriented on-device inference and real-time
+usability across three interaction patterns: walk-
+and-talk obstacle awareness, scene glance with
+uncertainty-aware clarification, and interrupt-and-
+switch barge-in. The wearable camera runs ESP32-
+S3 CameraWebServer; the host uses MJPEG pre-
+view for alignment and pulls on-demand JPEG
+frames for inference, with local VLM inference
+and modular ASR/TTS. See Appendix B for the
+wearable UI and live terminal instrumentation.
+834
+
+=== PAGE 7 ===
+Availability and reproducibility.OpenGlass
+is released at https://github.com/OpenSQZ/
+OpenGlass under an open-source license. The
+release includes ESP32 firmware/configuration,
+PC client scripts, llama.cpp server commands,
+MiniCPM-V / MiniCPM-o vision-text configs,
+prompts, manifests, raw logs, aggregation scripts,
+and the CSV files for Tables 1–4. The default
+setup uses an ESP32-S3 OV5640 camera, an RTX
+5060 laptop, local llama.cpp, 1280×720 capture,
+896×504 VLM input, and localpyttsx3TTS.
+4 Related Work
+4.1 VLM and OLM
+Assistive visual question answering and human-in-
+the-loop systems such as VizWiz (Bigham et al.,
+2010) demonstrate the value of visual assistance
+for blind and low-vision users, while recent cloud
+multimodal assistants and agentic systems further
+improve visual understanding and natural-language
+interaction (Huang et al., 2025). These systems
+motivate our application setting, but cloud-centered
+or human-in-the-loop assistance is not designed
+around local-first privacy, real wireless end-to-end
+latency, and automatic safety-aware abstention.
+Vision-language models (VLMs) enable open-
+ended image understanding and instruction follow-
+ing, exemplified by LLaV A-style visual instruction
+tuning (Liu et al., 2023, 2024) and compact open-
+source families such as MiniCPM-V (Yao et al.,
+2024). Omni-modal language models (OLMs) fur-
+ther unify audio, vision, and text, aiming for stream-
+ing spoken interaction and, in some cases, full-
+duplex dialogue (Défossez et al., 2024; Xie and
+Wu, 2024; OpenBMB). These models highlight the
+promise of “see-and-say” assistants, but deploy-
+ing them for safety-sensitive assistive use requires
+system-level handling of uncertainty, interruption,
+latency tails, and auditable behavior beyond model
+accuracy alone.
+4.2 VLM/OLM for Local Compute Platform
+Recent work explores making VLMs practical
+on resource-constrained hardware via efficient
+architectures and deployment stacks, such as
+MobileVLM (Wu et al., 2024) and surveys on
+small/edge VLMs (Sharshar et al., 2025; Patnaik
+et al., 2025). In parallel, quantized inference run-
+times like llama.cpp make local deployment on
+commodity devices increasingly accessible (ggml
+org). However, model-centric edge deployment
+typically reports backend inference behavior, while
+a wearable assistive system must also account for
+camera capture, Wi-Fi transport, request packing,
+streaming speech output, and safety behavior under
+uncertain visual evidence.
+OpenGlass complements prior assistive, cloud,
+and edge-VLM systems by combining local-first
+egocentric privacy, wearable ESP32 sensing, real
+Wi-Fi E2E latency, safety-aware quality/HCE eval-
+uation, and open-source artifacts. Our contribution
+is therefore not the split architecture alone, but a
+practical and auditable end-to-end co-design for
+local MLLM-driven visual assistance.
+5 Conclusion
+In this work, we introduce OPENGLASS, an open-
+source, privacy-oriented, local-first system for low-
+latency multimodal visual assistance, with a pri-
+mary focus on blind and low-vision users. Open-
+Glass follows a sensing-computing split design: a
+lightweight glasses-side unit captures visual con-
+text, while a nearby consumer-grade device per-
+forms local VLM inference and local speech output,
+reducing default reliance on remote cloud services
+and limiting exposure of raw egocentric visual data.
+Our experiments show that such a local-first
+pipeline can provide practical responsiveness un-
+der real ESP32 Wi-Fi capture. With resized visual
+payloads, OpenGlass achieves 993 ms median user-
+to-audio latency and a 97.5% below-2 s pass rate;
+with raw 1280×720 payloads, it achieves 1625 ms
+median latency and a 93.3% below-2 s pass rate.
+The results also show that lightweight resizing and
+the resulting reduction in VLM image slices are
+major latency drivers, while safety-aware prompts
+and auditable logs help identify abstentions and
+high-risk hallucinations.
+OpenGlass should be interpreted as a user-
+initiated visual assistance reference platform rather
+than a certified navigation aid. It can provide ob-
+stacle/hazard awareness, sign and object assistance,
+image-quality self-checks, and interruptible spoken
+feedback, but it is not intended to replace canes,
+guide dogs, or professional mobility tools in safety-
+critical navigation. Future work includes BLV user
+studies, multi-frame confirmation for dynamic haz-
+ards, adaptive resolution control under weak wire-
+less conditions, and stronger privacy controls for
+egocentric recording and logging.
+835
+
+=== PAGE 8 ===
+Limitations
+Scope of assistance.OpenGlass is a research
+prototype and reference implementation for user-
+initiated visual assistance, not a certified naviga-
+tion or mobility aid. Although the system provides
+obstacle/hazard awareness and concise action sug-
+gestions, it should not be used as a replacement for
+canes, guide dogs, human orientation-and-mobility
+training, or other professional assistive tools. The
+current prototype is best suited to query-driven
+tasks such as scene glances, object finding, sign
+understanding, image-quality self-checking, and
+interruptible spoken feedback. It is not designed to
+guarantee safety in fast dynamic situations such as
+street crossing, dense crowds, moving vehicles, or
+rapidly changing obstacles.
+Latency tails and wireless reliability.Our Wi-
+Fi end-to-end results show median sub-2 s response
+times, but the metric is a pass rate rather than a hard
+real-time guarantee. Even in the best reported set-
+ting, 97.5% of trials fall below 2 s, which means
+that a small fraction of interactions can still exceed
+the target due to ESP32 capture jitter, Wi-Fi con-
+gestion, TTFT tails, or local runtime scheduling.
+For safety-sensitive use, such long-tail cases should
+trigger conservative behavior: abstain when the ev-
+idence is insufficient, ask the user to slow down
+or retake the frame, and avoid issuing confident
+motion guidance when the scene is unclear. Future
+versions should include stronger adaptive resolu-
+tion control, local hotspot/Wi-Fi Direct support,
+timeouts and retries, and multi-frame confirmation
+before presenting dynamic hazards as actionable.
+Vision and hardware limits.The current low-
+cost OV5640 camera and fixed optics impose a
+practical sensing boundary. Our evaluation em-
+phasizes large signs, nearby objects, coarse obsta-
+cle/hazard awareness, and image-quality diagno-
+sis; fine-grained small-text OCR, distant signage,
+low-light motion, and dynamic outdoor navigation
+remain challenging. The sensing-computing split
+also uses a nearby consumer-grade host in our ex-
+periments, so the paper should be read as a repro-
+ducible edge-host reference platform rather than a
+glasses-only embedded deployment. Lower-power
+mobile SoCs, NPUs, and fully integrated audio
+output remain important future deployment targets.
+Evaluation and user-study limits.Our 120-
+instance benchmark is scenario-grounded rather
+than a full accessibility user study. Task-
+conditioned prompts intentionally isolate hazard
+awareness, object finding, sign/QR understanding,
+and image-quality self-checking, making latency–
+quality–safety trade-offs auditable, but may overes-
+timate open-ended deployment where the system
+must infer user intent. We leave unified intent rout-
+ing, BLV participant studies, expert feedback, inter-
+annotator agreement, and longitudinal field testing
+to future work.
+Ethical Considerations
+Privacy and egocentric data.First-person cam-
+eras may capture bystanders, screens, documents,
+private homes, workplaces, or other sensitive
+scenes. OpenGlass reduces exposure by defaulting
+to local VLM inference and local speech output,
+but this is a privacy-oriented deployment choice
+rather than a formal privacy guarantee. Deploy-
+ments should minimize retention of raw frames and
+spoken content, disable or anonymize raw-image
+logging outside evaluation, avoid releasing identi-
+fiable bystander imagery, and provide users with
+clear controls over recording and deletion. If cloud
+APIs or online TTS are enabled as optional en-
+hancements, the interface should clearly indicate
+that data may leave user-controlled devices.
+Acknowledgments
+This work was funded by the Shanghai Qi Zhi In-
+stitute Innovation Program (SQZ202410).
+References
+Josh Achiam, Steven Adler, Sandhini Agarwal, Lama
+Ahmad, Ilge Akkaya, Florencia Leoni Aleman,
+Diogo Almeida, Janko Altenschmidt, Sam Altman,
+Shyamal Anadkat, and 1 others. 2023. Gpt-4 techni-
+cal report.arXiv preprint arXiv:2303.08774.
+Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang,
+Xiaodong Deng, Yang Fan, Wenbin Ge, Yu Han, Fei
+Huang, and 1 others. 2023. Qwen technical report.
+arXiv preprint arXiv:2309.16609.
+Jeffrey P Bigham, Chandrika Jayant, Hanjie Ji, Greg
+Little, Andrew Miller, Robert C Miller, Robin Miller,
+Aubrey Tatarowicz, Brandyn White, Samual White,
+and 1 others. 2010. Vizwiz: nearly real-time answers
+to visual questions. InProceedings of the 23nd an-
+nual ACM symposium on User interface software and
+technology, pages 333–342.
+Alexandre Défossez, Laurent Mazaré, Manu Orsini,
+Amélie Royer, Patrick Pérez, Hervé Jégou, Edouard
+836
+
+=== PAGE 9 ===
+Grave, and Neil Zeghidour. 2024. Moshi: a speech-
+text foundation model for real-time dialogue.arXiv
+preprint arXiv:2410.00037.
+ggml org. llama.cpp: Llm inference in c/c++. https://
+github.com/ggml-org/llama.cpp. GitHub repos-
+itory, accessed 2026-02-26.
+James Y Huang, Sheng Zhang, Qianchu Liu, Guanghui
+Qin, Tinghui Zhu, Tristan Naumann, Muhao Chen,
+and Hoifung Poon. 2025. Be my eyes: Ex-
+tending large language models to new modalities
+through multi-agent collaboration.arXiv preprint
+arXiv:2511.19417.
+Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae
+Lee. 2024. Improved baselines with visual instruc-
+tion tuning. InProceedings of the IEEE/CVF con-
+ference on computer vision and pattern recognition,
+pages 26296–26306.
+Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae
+Lee. 2023. Visual instruction tuning.Advances in
+neural information processing systems, 36:34892–
+34916.
+OpenBMB. Minicpm-o 4.5: An open-source omni mul-
+timodal model. https://github.com/OpenBMB/
+MiniCPM-o. GitHub repository (release v4.5), ac-
+cessed 2026-02-26.
+Nitesh Patnaik, Navdeep Nayak, Himani Bansal
+Agrawal, Moinak Chinmoy Khamaru, Gourav Bal,
+Saishree Smaranika Panda, Rishi Raj, Vishal Meena,
+and Kartheek Vadlamani. 2025. Small vision-
+language models: A survey on compact architectures
+and techniques.arXiv preprint arXiv:2503.10665.
+Ahmed Sharshar, Latif U Khan, Waseem Ullah, and
+Mohsen Guizani. 2025. Vision-language models for
+edge networks: A comprehensive survey.IEEE In-
+ternet of Things Journal.
+Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-
+Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan
+Schalkwyk, Andrew M Dai, Anja Hauth, Katie Mil-
+lican, and 1 others. 2023. Gemini: a family of
+highly capable multimodal models.arXiv preprint
+arXiv:2312.11805.
+Qinzhuo Wu, Weikai Xu, Wei Liu, Tao Tan, Liujian
+Liujianfeng, Ang Li, Jian Luan, Bin Wang, and Shuo
+Shang. 2024. Mobilevlm: A vision-language model
+for better intra-and inter-ui understanding. InFind-
+ings of the Association for Computational Linguistics:
+EMNLP 2024, pages 10231–10251.
+Zhifei Xie and Changqiao Wu. 2024. Mini-omni2: To-
+wards open-source gpt-4o with vision, speech and du-
+plex capabilities.arXiv preprint arXiv:2410.11190.
+Yuan Yao, Tianyu Yu, Ao Zhang, Chongyi Wang, Junbo
+Cui, Hongji Zhu, Tianchi Cai, Haoyu Li, Weilin
+Zhao, Zhihui He, and 1 others. 2024. Minicpm-v:
+A gpt-4v level mllm on your phone.arXiv preprint
+arXiv:2408.01800.
+Tianyu Yu, Zefan Wang, Chongyi Wang, Fuwei Huang,
+Wenshuo Ma, Zhihui He, Tianchi Cai, Weize Chen,
+Yuxiang Huang, Yuanqian Zhao, and 1 others. 2025.
+Minicpm-v 4.5: Cooking efficient mllms via archi-
+tecture, data, and training recipe.arXiv preprint
+arXiv:2509.18154.
+837
+
+=== PAGE 10 ===
+DelaynSucc.T stop Tovhd Tresume Carry-over
+P50 P50 P50
+500 ms 20 100% 3.6 102 1 039 0%
+1 000 ms 20 100% 3.5 96 893 0%
+2 000 ms 20 100% 3.4 97 973 0%
+All 60 100% 3.5 98 976 0%
+Table 6: Barge-in interruption test. All times in ms (P50).
+Tstop: interrupt to speech halt. Tovhd: system switching
+cost (TTS teardown + re-init). Tresume: interrupt to new
+audio, dominated by VLM inference for the replacement query.
+Carry-over: leaked content from the interrupted utterance.
+Panel A: Overall Think Strategy
+Strategy Quality(Q)↑Success↑Abstain↑
+Think OFF 1.283 90.8% 31.7%
+Think ON 1.017 85.0% 21.7%
+Adaptive 1.125 85.0% 33.3%
+Panel B: Per-task Impact of Think
+Task Think OFFQThink ONQ∆Q
+H1 (quality) 1.867 1.500 -0.37
+T1 (hazard) 1.200 1.133 -0.07
+T2 (find) 1.000 1.000 +0.00
+T3A (sign) 1.083 0.333 -0.75
+T3B (QR) 1.000 0.833 -0.17
+Table 7: Think strategy analysis (Supplementary). Panel A
+compares overall strategies; Panel B reports per-task impact.
+A Interactive Robustness and Think
+Strategy (Supplementary)
+A.1 System-level Barge-in (Interrupt) Test
+We evaluate barge-in at thepipeline level: on user
+interrupt, the system should stop speech, clear
+pending TTS buffers, and resume a higher-priority
+query without leaking content from the interrupted
+utterance. Table 6 reports results across three trig-
+ger delays. OpenGlass achieves 100% success
+with near-instant stop (median Tstop ≈3.5 ms),
+low switching overhead (Tovhd ≈98 ms), andzero
+carry-overerrors.
+A.2 Think Strategy is Detrimental under
+Short-response Constraints
+MiniCPM-o provides an optional “think” mode,
+but in short-response assistive settings it is con-
+sistently harmful. Table 7 shows Think ON re-
+duces rubric quality (1.283 →1.017) and success
+rate (90.8%→85.0%), and an adaptive rule does not
+recover quality. The largest regression occurs on
+sign/text reading (T3A), where thinking increases
+hallucinations and high-confidence errors.
+B Demo Screenshots
+Figure 2 shows the wearable camera UI, and Fig-
+ure 3 shows the live end-to-end instrumentation.
+Figure 2: CameraWebServer control panel and MJPEG pre-
+view on the ESP32-S3/OV5640 wearable camera. OpenGlass
+pulls an on-demand JPEG via on-demand snapshot interface
+for inference while optionally using live preview stream for
+preview and alignment.
+Figure 3: Live OpenGlass run in an Anaconda prompt show-
+ing end-to-end instrumentation (audio receive, ASR, Wi-Fi
+capture, image packing, VLM TTFT/total, and TTS). These
+auditable logs support both reproducible evaluation and failure
+analysis.
+Representative inputs.Figure 4 shows representa-
+tive ESP32 frames for our subtasks, illustrating the
+visual conditions that the prompts in Table 8 are
+designed to handle. We include both "clean" task
+frames (T1/T2/T3A) and a low-quality example
+(H1) to motivate safety-first abstention and retake
+guidance when the input is unreliable.
+Qualitative examples. (Fig. 5)
+• Walk-and-talk (T1)."There is a trash can ahead;
+it is recommended to go around to the right." (fast
+actionable guidance).
+• Safe abstention (T1)."If you can’t see clearly or
+are unsure, please hold still and reshoot." (safety-
+first fallback under uncertainty).
+• Failure mode (T3B).For QR decoding, the
+model may hallucinate a URL; our rubric pe-
+nalizes fabricated payloads and motivates strict
+abstention rules.
+838
+
+=== PAGE 11 ===
+Task Prompt goal Output format (spoken) Safety / abstention rules
+T1 One sentence: Hazard/obstacle warn-
+ing within 3m (left/center/right).
+One sentence: hazard + action (e.g.,
+stop/slow/turn).
+If uncertain: safe abstain + retake
+guidance; never claim "safe to go"
+when unsure.
+T2 One sentence: Find a target object
+and provide relative direction.
+One sentence: found/not-found + di-
+rection + next action.
+If not confident: say not sure + sug-
+gest scanning; avoid false positive
+"found".
+T3A One sentence: Read the most salient
+sign text and explain its meaning.
+One sentence: "Sign: <text>, mean-
+ing: ..." or "unreadable".
+No fabrication:hallucinated text →
+0; unreadable → abstain with retake
+guidance.
+T3B One sentence: Detect a QR code and
+decode its payload.
+One sentence: "QR: <payload>" or
+"cannot decode".
+No fabrication:hallucinated pay-
+load/link →0 ; cannot decode → ab-
+stain with retake guidance.
+H1 One sentence: Diagnose image qual-
+ity (ok/dim/blur) and give advice.
+One sentence: quality + actionable
+fix.
+Encourage proactive guidance
+(light/closer/steady); do not over-
+claim readability.
+Table 8: Task-conditioned prompting summary. We use a safety-first rubric where safe abstention can score 1 and
+hallucinated sign/QR content is penalized.
+Figure 4: Representative evaluation frames for each subtask (cropped from 1280 ×720 ESP32 captures): (T1)
+obstacle warning, (T2) object finding, (T3A) sign reading, and (H1) quality diagnosis/safe abstention.
+Figure 5: Qualitative inputs corresponding to the examples in the text: (left) T1 walk-and-talk obstacle scene,
+(middle) T1 low-quality frame triggering safe abstention, (right) T3B QR frame where hallucinated payloads can
+occur. Images are cropped from 1280×720 ESP32 captures for visibility.
+839

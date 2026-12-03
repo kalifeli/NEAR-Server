@@ -1,0 +1,181 @@
+% Frammento da integrare nel capitolo Progettazione e sviluppo.
+% Richiede graphicx, array e longtable, già utilizzati nella tesi.
+% Copiare i file della cartella IMAGES nella cartella omonima della tesi.
+% Il frammento non è stato compilato nell'intera tesi.
+
+\section{Gestione delle interfacce}
+\label{sec:gestione-interfacce}
+
+Le due applicazioni presentano comandi diversi in base alle operazioni
+affidate a ciascun dispositivo. Nel visore, l'utilizzatore controlla la
+sessione e legge i sottotitoli; sullo smartphone avvia il servizio e ne
+consulta lo stato. Questa sezione descrive come le variazioni dello stato
+interno vengono riportate nelle rispettive interfacce.
+
+\subsection{Interfaccia del client Magic Leap 2}
+\label{subsec:interfaccia-client}
+
+L'interfaccia del client comprende un'area dedicata al testo e un pulsante
+per avviare o terminare la sottotitolazione. La stessa area di testo ospita
+anche le notifiche sul collegamento con lo smartphone, permettendo di
+leggere nel visore l'esito dei tentativi di connessione.
+
+Il comportamento del pulsante dipende dallo stato della sessione,
+rappresentato nel diagramma della Figura~\ref{fig:stati-pulsante-ui}.
+Prima del collegamento il comando non è disponibile. Quando la connessione
+riesce, il client passa allo stato \texttt{Idle} e abilita l'avvio.
+La pressione del pulsante porta a \texttt{Starting}: il comando viene
+disabilitato durante l'attesa della conferma del server e l'avvio
+dell'acquisizione. Il passaggio a \texttt{Recording} avviene quando viene
+ricevuta la notifica \texttt{RecordingStarted}.
+
+La richiesta di terminare la sessione porta invece a \texttt{Stopping}.
+Il pulsante resta disabilitato mentre il client conclude gli invii pendenti
+e il server completa la trascrizione. Il ritorno a \texttt{Idle} avviene
+alla ricezione di \texttt{transcription\_final}, e non alla sola conferma
+di ricezione del comando di arresto.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{IMAGES/Bottone_acquisizione.pdf}
+    \caption{Stati del pulsante di controllo della sottotitolazione.}
+    \label{fig:stati-pulsante-ui}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|p{0.33\linewidth}|p{0.37\linewidth}|}
+        \hline
+        \textbf{Stato} & \textbf{Etichetta} & \textbf{Comando} \\ \hline
+        \texttt{NotAvailable} & Invariata rispetto al valore precedente & Disabilitato. \\ \hline
+        \texttt{Idle} & Avvia trascrizione & Avvio disponibile se il collegamento è attivo. \\ \hline
+        \texttt{Starting} & Avvio in corso... & Disabilitato. \\ \hline
+        \texttt{Recording} & Termina tracrizione & Richiesta di arresto disponibile se il collegamento è attivo. \\ \hline
+        \texttt{Stopping} & Arresto in corso... & Disabilitato. \\ \hline
+    \end{tabular}
+    \caption{Etichette e disponibilità del pulsante nella versione esaminata.
+    L'etichetta dello stato Recording conserva il refuso presente nel prototipo.}
+    \label{tab:etichette-pulsante-ui}
+\end{table}
+
+I messaggi relativi alla connessione sono raccolti nella
+Tabella~\ref{tab:messaggi-connessione-ui}. Le indicazioni tra parentesi
+angolari vengono sostituite con l'indirizzo e la porta configurati.
+Gli aggiornamenti intermedi e la trascrizione finale occupano la stessa
+area, senza un'etichetta grafica che li distingua. I messaggi di errore
+ricevuti dal server vengono invece registrati nei log: nella versione
+esaminata non ne viene mostrato il contenuto all'utilizzatore.
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{|>{\raggedright\arraybackslash}p{0.54\linewidth}|>{\raggedright\arraybackslash}p{0.36\linewidth}|}
+\caption{Notifiche di connessione mostrate nell'area dei sottotitoli.}
+\label{tab:messaggi-connessione-ui}\\ \hline
+\textbf{Messaggio} & \textbf{Condizione} \\ \hline
+\endfirsthead
+\hline \textbf{Messaggio} & \textbf{Condizione} \\ \hline
+\endhead
+Connessione a $\langle$IP$\rangle$:$\langle$porta$\rangle$... & Tentativo in corso. \\ \hline
+Connesso. In attesa di una conversazione & Collegamento stabilito. \\ \hline
+Server $\langle$IP$\rangle$:$\langle$porta$\rangle$ non risponde & Scadenza del tempo previsto per il tentativo. \\ \hline
+Connessione a $\langle$IP$\rangle$:$\langle$porta$\rangle$ fallita & Errore durante il tentativo. \\ \hline
+Server $\langle$IP$\rangle$:$\langle$porta$\rangle$ non raggiungibile. Controlla IP e server sull'iPhone. & Esaurimento dei tentativi configurati. \\ \hline
+Connessione chiusa dal server & Conclusione senza eccezioni del ciclo di ricezione. \\ \hline
+Connessione persa. & Eccezione durante la ricezione. \\ \hline
+\end{longtable}
+\endgroup
+
+La presentazione dei sottotitoli è affidata a \texttt{SubtitlesDisplay}.
+Quando arriva un testo diverso da quello corrente, la classe aggiorna
+TextMeshPro mantenendo fissa la dimensione dei caratteri. Se il contenuto
+supera lo spazio disponibile, viene suddiviso in pagine, che avanzano
+automaticamente. Il tempo di permanenza dipende dal numero di parole,
+con un minimo di sei secondi nella configurazione adottata. L'ultima
+pagina rimane visibile durante le pause; all'avvio di una nuova sessione
+il testo viene cancellato e la visualizzazione riparte dalla prima pagina.
+Questi tempi costituiscono una scelta di presentazione del prototipo,
+senza rappresentare una misura sperimentale della velocita' di lettura.
+
+Le Figure~\ref{fig:client-notifiche-vrai} e~\ref{fig:client-trascrizione-vrai}
+mostrano i messaggi e i comandi su uno sfondo fotografico del laboratorio
+VRAI. Si tratta di composizioni illustrative: le etichette delle acquisizioni
+originali sono state riportate sulla fotografia dell'interlocutore, per
+presentare le diverse condizioni dell'interfaccia nella stessa inquadratura.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}{0.46\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{IMAGES/client_vrai_connesso.png}
+        \small (a) Collegamento stabilito.
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.46\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{IMAGES/client_vrai_connessione_fallita.png}
+        \small (b) Tentativo fallito.
+    \end{minipage}
+
+    \medskip
+    \begin{minipage}{0.46\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{IMAGES/client_vrai_connessione_chiusa.png}
+        \small (c) Chiusura del collegamento.
+    \end{minipage}
+    \caption{Notifiche di connessione del client. Composizioni illustrative
+    ottenute dalle acquisizioni dell'interfaccia e da una fotografia del
+    laboratorio VRAI; non sono acquisizioni originali delle tre condizioni.}
+    \label{fig:client-notifiche-vrai}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\linewidth]{IMAGES/client_vrai_trascrizione.png}
+    \caption{Disposizione dei sottotitoli e del comando di arresto.
+    Composizione illustrativa su sfondo fotografico del laboratorio VRAI.}
+    \label{fig:client-trascrizione-vrai}
+\end{figure}
+
+\subsection{Interfaccia dell'applicazione Flutter}
+\label{subsec:interfaccia-flutter}
+
+L'applicazione smartphone raccoglie in un'unica schermata il controllo
+del server, l'indicatore di attività e l'indirizzo WebSocket.
+Il pulsante presenta l'etichetta \emph{AVVIA SERVER} quando il servizio
+e' arrestato e \emph{ARRESTA SERVER} quando è attivo. L'indicatore
+associa il testo \emph{SERVER NON ATTIVO} al colore grigio e
+\emph{SERVER ATTIVO} al verde, rendendo riconoscibile lo stato anche
+attraverso una descrizione testuale.
+
+L'intestazione riporta \emph{Nessun dispositivo connesso} quando il server
+è arrestato e \emph{Server in attesa di Magic Leap 2} quando è attivo.
+Quest'ultima dicitura dipende dall'attivazione del servizio e rimane
+invariata anche dopo il collegamento del client.
+La scheda dell'indirizzo riporta IP, porta e percorso del servizio,
+accompagnati dall'indicazione \emph{Disponibile} o
+\emph{Non Disponibile}. Al centro della schermata compare
+\emph{In attesa del dispositivo} quando non risulta collegato un client;
+alla connessione vengono mostrati l'icona degli occhiali e il nome
+\emph{Magic Leap 2}. Questa indicazione deriva dallo stato del collegamento
+WebSocket, senza una verifica dell'identità hardware del dispositivo remoto.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.29\linewidth]{IMAGES/NEAR_server_1.png}
+    \hspace{0.035\linewidth}
+    \includegraphics[width=0.29\linewidth]{IMAGES/NEAR_server_2.png}
+    \caption{Interfaccia dell'applicazione smartphone con server arrestato
+    (a sinistra) e avviato (a destra).}
+    \label{fig:server-stati-ui}
+\end{figure}
+
+La Figura~\ref{fig:server-stati-ui} confronta le due condizioni del servizio.
+La composizione della schermata viene aggiornata attraverso
+\texttt{ListenableBuilder}, che osserva le notifiche di
+\texttt{ServerViewModel}. Gli errori intercettati durante l'avvio o
+l'arresto vengono riportati in rosso sotto il pulsante.
+La trascrizione è destinata al visore e non viene riprodotta nella
+schermata principale dello smartphone.

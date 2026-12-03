@@ -1,0 +1,52 @@
+Sezione Gestione delle interfacce — revisione del 3 dicembre 2026
+
+gestione_interfacce.tex è il frammento da integrare nel capitolo.
+Copiare gli allegati nella cartella IMAGES della tesi.
+Le figure client VRAI sono composizioni illustrative: le didascalie lo indicano.
+Le immagini precedenti e le acquisizioni originali non sono state modificate.
+
+Scelta dei listati:
+1. NearViewModel.SetSubtitle — Assets/Scripts/ViewModel/NearViewModel.cs,
+   righe 128–140: aggiornamento del testo ed evento SubtitleChanged.
+2. SubtitlesDisplay.RefreshPage — Assets/Scripts/View/SubtitlesDisplay.cs,
+   righe 60–92: selezione della pagina e intervallo prima dell'avanzamento.
+   Nel listato sono omessi soltanto due commenti, senza cambiare le istruzioni.
+
+Altri sorgenti verificati nel client Unity:
+- Assets/Scripts/Services/WebSocketService.cs, ReceiveMessageAsync.
+- Assets/Scripts/Controllers/WebSocketClient.cs, Awake, StartStreaming,
+  SetButtonBehaviour, onSessionMessageReceived, StopStreaming e OnDestroy.
+- Assets/Scripts/View/SubtitlesDisplay.cs, Awake, ShowSubtitle,
+  GetCurrentPageText, Update e ClearSubtitle.
+- Assets/Scenes/EcoEyeScene.unity: pannello figlio della camera,
+  caratteri bianchi e parametri di lettura 6 secondi e 0,55 secondi/parola.
+
+Sorgenti verificati nel server Flutter/Dart:
+- lib/server/features/network/websocket_service.dart.
+- lib/server/features/asr/whisper_transcriber.dart.
+- lib/server/features/network/websocket_module.dart.
+- lib/server/features/server_manager.dart.
+- lib/server/features/server_view_model.dart.
+- lib/ui/screen_server.dart.
+
+Precisazioni mantenute nel testo:
+- Una trascrizione ricevuta sostituisce il testo corrente.
+- I messaggi di tipo error non vengono mostrati nel visore.
+- Il pulsante torna Idle alla trascrizione finale, non al solo ack audio_end.
+- Nella configurazione attuale le modifiche della pagina visibile riavviano
+  l'attesa; il criterio di lettura non deriva da uno studio con utenti.
+- L'etichetta reale "Termina tracrizione" contiene un refuso, non corretto
+  nei sorgenti né nelle immagini di questa revisione.
+- L'intestazione Flutter "Server in attesa di Magic Leap 2" segue lo stato
+  del servizio; la presenza del client è indicata dal riquadro centrale.
+
+Verifiche:
+- Listati confrontati con i sorgenti correnti.
+- Riferimenti alle immagini controllati.
+- Frammento compilato in un documento autonomo di cinque pagine,
+  con pdflatex e controllo visivo delle pagine: nessun riferimento indefinito
+  né avviso Overfull/Underfull nell'ultima compilazione.
+- Non è stata compilata l'intera tesi e non sono state eseguite nuove prove
+  sui dispositivi. Impaginazione e numerazione dipenderanno dal file principale.
+
+verifica_sezione.tex è soltanto il documento autonomo usato per la verifica.

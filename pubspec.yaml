@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   whisper_cpp_flutter_plus: ^0.5.1
   tflite_flutter: ^0.12.1
+  material_symbols_icons: ^4.2960.0
 
 dev_dependencies:
   flutter_test:

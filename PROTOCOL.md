@@ -23,10 +23,10 @@ Messaggi contenenti un JSON con due campi stringa:
 | --------------------- | --------------- | ---------------------------------------- | -------------------------------------------------------- |
 | `ping`                | client → server | testo libero                             | Verifica che il server risponda.                         |
 | `pong`                | server → client | stesso testo del ping                    | Risposta al ping.                                        |
-| `audio_start`         | client → server | `pcm_f32le;sample_rate=16000;channels=1` | Richiede l’apertura di una sessione audio.               |
+| `audio_start`         | client → server | `pcm_f32le;sample_rate=48000;channels=1` | Richiede l’apertura di una sessione audio.               |
 | `audio_end`           | client → server | stringa vuota                            | Segnala che non arriverà altro audio per la sessione.    |
-| `transcription`       | server → client | testo completo corrente                  | Aggiornamento della trascrizione, ancora modificabile.   |
-| `transcription_final` | server → client | testo completo definitivo                | Conclude con successo la sessione.                       |
+| `transcription`       | server → client | testo corrente per il pannello          | Aggiornamento della trascrizione, ancora modificabile.   |
+| `transcription_final` | server → client | testo completo definitivo     | Conclude con successo la sessione.             |
 | `ack`                 | server → client | `audio_start` oppure `audio_end`         | Conferma l’accettazione del comando.                     |
 | `error`               | server → client | descrizione dell’errore                  | Segnala un comando rifiutato o un errore della sessione. |
 
@@ -35,11 +35,11 @@ Messaggi contenenti un JSON con due campi stringa:
 I messaggi binari contengono esclusivamente campioni audio:
 
 - PCM float 32 bit, little-endian.
-- Frequenza di campionamento: 16.000 Hz.
+- Frequenza di campionamento: 48.000 Hz.
 - Un solo canale, mono.
 - Nessuna intestazione WAV.
-- Un secondo di audio corrisponde a 32.000 byte.
-- Ogni messaggio contiene un numero positivo e pari di byte.
+- Un secondo di audio corrisponde a 192.000 byte.
+- Ogni messaggio contiene un numero positivo di byte multiplo di quattro.
 - La dimensione dei messaggi può variare: non corrisponde necessariamente a una parola, una frase o una finestra di trascrizione.
 - Formato e frequenza rimangono invariati per tutta la sessione.
 
@@ -72,7 +72,7 @@ client                                      server
 
 ## Gestione delle trascrizioni sul client
 
-Ogni `transcription` contiene tutto il testo corrente della sessione.
+Ogni `transcription` contiene il testo corrente prodotto dal riconoscitore in streaming e destinato al pannello.
 
 Il client deve sostituire il testo precedente, senza concatenare gli aggiornamenti.
 
@@ -90,7 +90,7 @@ All’apertura di una nuova sessione il client azzera il testo corrente, oppure 
 
 ## Elaborazione sul server
 
-Il server converte progressivamente i campioni PCM a 16 bit in campioni floating-point normalizzati e li inserisce nel flusso di trascrizione.
+Il server decodifica i campioni PCM a 32 bit in virgola mobile e li inserisce nel flusso di trascrizione. A `audio_end` conclude lo streaming, ricampiona a 16 kHz tutti i campioni conservati per la sessione e li elabora in un unico passaggio Whisper. Il testo di quest’ultimo passaggio viene inviato con `transcription_final`.
 
 Le finestre di elaborazione sono gestite dal motore di streaming. Non esiste una corrispondenza uno-a-uno fra messaggi audio ricevuti e aggiornamenti testuali.
 
@@ -99,7 +99,7 @@ La frequenza degli aggiornamenti non costituisce una garanzia di tempo di rispos
 ## Limiti della prima implementazione
 
 - Una sola sessione attiva o in completamento.
-- Durata massima della sessione: 30 secondi di audio, pari a 960.000 byte.
+- Durata massima della sessione: 30 secondi di audio, pari a 5.760.000 byte.
 - Il limite riguarda l’audio ricevuto, non il tempo trascorso dall’apertura della sessione.
 - Il client invia `audio_end` entro questo limite.
 - Il superamento del limite interrompe la sessione con un errore.
@@ -114,7 +114,7 @@ La frequenza degli aggiornamenti non costituisce una garanzia di tempo di rispos
 | `sessione già attiva`              | Il nuovo `audio_start` viene rifiutato; la sessione corrente continua.                                 |
 | `sessione in completamento`        | Il nuovo `audio_start` viene rifiutato; il client deve attendere l’esito della sessione corrente.      |
 | `nessuna sessione audio aperta`    | Audio binario o `audio_end` vengono rifiutati perché la ricezione non è attiva.                        |
-| `chunk PCM non valido`             | La sessione viene interrotta perché il messaggio binario è vuoto o contiene un numero dispari di byte. |
+| `chunk PCM non valido`             | La sessione viene interrotta se il messaggio binario è vuoto o contiene un numero di byte non multiplo di quattro. |
 | `limite audio superato`            | La sessione viene interrotta.                                                                          |
 | `Whisper non disponibile`          | La richiesta di apertura viene rifiutata.                                                              |
 | `errore di trascrizione`           | La sessione viene interrotta.                                                                          |

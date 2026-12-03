@@ -97,12 +97,17 @@ class WhisperTranscriber {
 
     return engine.transcribeStream(
       chunkStream,
+      config: const WhisperStreamConfig(
+        updateInterval: Duration(seconds: 1),
+        windowDuration: Duration(seconds: 12),
+        confirmationLag: Duration(seconds: 3),
+      ),
       options: TranscribeOptions(
         language: 'it',
         enableVad: true,
         vadModelPath: vadModelPath,
         )
-      );
+    );
   }
 
   StreamSubscription<WhisperStreamUpdate> listenToUpdates({
@@ -199,8 +204,8 @@ class WhisperTranscriber {
       unawaited(controller.close()); // Chiudiamo l'ingresso senza attendere il completamento della chiusura.
       await task.cancel();
     }finally{
-      _audioController = null;
-      _task = null;
+    _audioController = null;
+    _task = null;
     }
 
   }

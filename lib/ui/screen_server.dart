@@ -1,5 +1,6 @@
-import 'package:ecoeye_server/server/features/ecoeye_server_view_model.dart';
+import 'package:ecoeye_server/server/features/server_view_model.dart';
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class ScreenServer extends StatefulWidget{
 
@@ -14,7 +15,7 @@ class ScreenServer extends StatefulWidget{
 
 class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver{
 
-  final EcoeyeServerViewModel viewModel = EcoeyeServerViewModel();
+  final ServerViewModel viewModel = ServerViewModel();
 
   bool _isTestingWhisper = false;
   String _whisperStatus = 'Prova Whisper non avviata';
@@ -73,7 +74,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
                   children: [
                     // TITOLO
                     Text(
-                      'EcoEye',
+                      'NEAR',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 40,
@@ -84,7 +85,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
 
                     const SizedBox(height: 36),
 
-                    cardDispositivoCollegato(context, isServerRunning),
+                    cardDispositivoCollegato(context, isServerRunning, viewModel),
 
                     const SizedBox(height: 32),
 
@@ -146,8 +147,16 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
   Widget cardDispositivoCollegato(
     BuildContext context,
     bool isServerRunning,
+    ServerViewModel viewModel
   ) {
     final colors = Theme.of(context).colorScheme;
+
+    final Widget deviceIcon;
+    if (viewModel.isClientConnected) {
+      deviceIcon = Icon(Symbols.eyeglasses_2_sharp, size: 80, color: colors.primary);
+    } else {
+      deviceIcon = Icon(Symbols.eyeglasses, size: 80, color: colors.outline);
+    }
 
     return Column(
       children: [
@@ -180,18 +189,18 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
             mainAxisAlignment: MainAxisAlignment.center,
 
             children: [
-              Icon(
-                Icons.view_in_ar,
-                size: 80,
-                color: colors.primary,
-              ),
+
+              if(viewModel.isClientConnected)
+
+              deviceIcon,
 
               Text(
-                'Magic Leap 2',
+                viewModel.isClientConnected ? 'Magic Leap 2': "In attesa del dispositivo",
                 style: TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w600
+                  fontWeight: FontWeight.w600,
                 ),
+                textAlign: TextAlign.center,
               )
             ],
           ),

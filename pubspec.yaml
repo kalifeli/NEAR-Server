@@ -1,5 +1,5 @@
 name: ecoeye_server
-description: "A new Flutter project."
+description: "NEAR server: on-device speech transcription for real-time AR captions (Magic Leap 2)."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -61,7 +61,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/audio/prova.wav
     - assets/models/yamnet.tflite
     - assets/models/yamnet_label_list.txt
 

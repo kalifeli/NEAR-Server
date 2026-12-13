@@ -3,7 +3,15 @@ import 'dart:typed_data';
 
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 
-
+/// Streaming speech transcription with Whisper and Silero VAD.
+///
+/// Uses the `whisper_cpp_flutter_plus` library (whisper.cpp) on the device,
+/// without remote services. The Whisper `base` and Silero VAD models are
+/// downloaded on first start and then loaded from the phone's storage.
+///
+/// Handles one session at a time:
+/// [startSession] → [addAudioChunk] (repeatedly) → [endSession],
+/// or [cancelSession] after an error or a disconnection.
 class WhisperTranscriber {
 
   WhisperEngine? _engine;
@@ -14,8 +22,16 @@ class WhisperTranscriber {
 
   WhisperStreamTask? _task;
 
+  /// Sample rate of the audio received from the headset.
+  ///
+  /// The library resamples the audio to 16 kHz before transcription.
   final int sampleRate = 48000;
 
+  /// Loads the Whisper `base` model and the Silero VAD model.
+  ///
+  /// Models missing from the device are downloaded first, so an Internet
+  /// connection is needed only the first time.
+  /// Later calls have no effect.
   Future<void> initialize() async{
 
     if(_engine != null){
@@ -23,19 +39,7 @@ class WhisperTranscriber {
     }
 
     final models = WhisperModelManager();
-/*
-    const descriptor = WhisperModelDescriptor(
-      id: 'small',
-      fileName: 'ggml-small.bin',
-      url: 'https://huggingface.co/ggerganov/whisper.cpp/'
-          'resolve/main/ggml-small.bin',
-      sha256:
-          '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b',
-      approximateBytes: 487601967,
-      languageScope: WhisperModelLanguageScope.multilingual,
-      purpose: WhisperModelPurpose.transcription,
-    );
-*/
+
     const descriptor = WhisperModelCatalog.base;
 
     try{
@@ -43,7 +47,7 @@ class WhisperTranscriber {
       var model = await models.findCatalogModel(descriptor);
 
       if(model == null){
-        // se il modello non è in memoria, dobbiamo scaricarlo
+        // The model is not on the device yet: download it.
 
         await models.downloadCatalogModel(descriptor).drain<void>();
         model = await models.findCatalogModel(descriptor);
@@ -75,6 +79,8 @@ class WhisperTranscriber {
     }
   }
 
+  /// Tags each block of samples with its sample rate,
+  /// in the format expected by the library.
   Stream<RecordingChunk> createRecordingChunkStream(
     Stream<Float32List> chunkStream
   ) async* {
@@ -87,6 +93,14 @@ class WhisperTranscriber {
 
 
 
+  /// Starts the streaming transcription of [chunkStream].
+  ///
+  /// Settings:
+  /// - `updateInterval`: a new Whisper pass after at least 1 s of audio;
+  /// - `windowDuration`: at most 12 s of audio per pass;
+  /// - `confirmationLag`: the last 3 s of text remain provisional;
+  /// - Italian language, Silero VAD enabled and suppression of tokens that
+  ///   do not represent speech (for example `[Musica]`).
   WhisperStreamTask transcribeStream(Stream<RecordingChunk> chunkStream){
     final engine = _engine;
     final vadModelPath = _vadModelPath;
@@ -111,6 +125,10 @@ class WhisperTranscriber {
     );
   }
 
+  /// Subscribes to the updates of the open session.
+  ///
+  /// [onUpdate] receives the confirmed and provisional text;
+  /// [onError] receives recognizer errors.
   StreamSubscription<WhisperStreamUpdate> listenToUpdates({
     required void Function(WhisperStreamUpdate) onUpdate,
     required void Function(Object, StackTrace) onError
@@ -131,13 +149,16 @@ class WhisperTranscriber {
     return iscrizione;
   }
 
+  /// Opens a new transcription session.
+  ///
+  /// Throws a [StateError] if a session is already open.
   void startSession(){
 
     if(_task != null){
       throw StateError('Sessione Whisper già aperta');
     }
 
-    final controller = StreamController<Float32List>(); // Possiamo immaginare un oggetto Uint8List come un Chunk flaot 32. Ogni evento dello stream è quindi un chunk audio
+    final controller = StreamController<Float32List>(); // Each stream event is a block of float32 samples.
 
     try{
       final recordingChunkStream = createRecordingChunkStream(controller.stream);
@@ -148,10 +169,10 @@ class WhisperTranscriber {
 
       risultatoFuturo.then<void>(
         (_) {
-          // Il testo viene gestito tramite gli aggiornamenti
+          // The text is delivered through the updates stream.
         },
         onError: (Object error, StackTrace stackTrace){
-          // L'errore viene già comunicato attraverso l'utilizzo di task.updates
+          // The error is already reported through task.updates.
         },
       );
 
@@ -164,6 +185,7 @@ class WhisperTranscriber {
     }
   }
 
+  /// Adds a block of 48 kHz mono samples to the session.
   void addAudioChunk(Float32List chunk){
 
     final controller = _audioController;
@@ -175,6 +197,10 @@ class WhisperTranscriber {
     controller.add(chunk);
   }
 
+  /// Closes the audio input and waits for the final result.
+  ///
+  /// The library processes the audio not yet confirmed; the result
+  /// contains the confirmed text of the whole session.
   Future<WhisperStreamUpdate> endSession() async{
     final controller = _audioController;
     final task = _task;
@@ -193,6 +219,7 @@ class WhisperTranscriber {
     }
   }
 
+  /// Cancels the current session, if any, without producing a result.
   Future<void> cancelSession() async {
     final controller = _audioController;
     final task = _task;
@@ -202,7 +229,7 @@ class WhisperTranscriber {
     }
 
     try{
-      unawaited(controller.close()); // Chiudiamo l'ingresso senza attendere il completamento della chiusura.
+      unawaited(controller.close()); // Close the input without waiting for the close to complete.
       await task.cancel();
     }finally{
     _audioController = null;
@@ -211,6 +238,7 @@ class WhisperTranscriber {
 
   }
 
+  /// Releases the Whisper model.
   void dispose(){
 
     _engine?.dispose();

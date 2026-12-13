@@ -5,36 +5,39 @@ import 'package:ecoeye_server/server/features/asr/whisper_transcriber.dart';
 import 'package:ecoeye_server/server/features/network/websocket_module.dart';
 
 
-/// Gestisce l'avvio e l'arresto del server HTTP di EcoEye.
+/// Starts and stops the HTTP server of NEAR.
 ///
-/// Il server ascolta sulla porta 8080 e inoltra le richieste
-/// HTTP a [WebsocketModule], che gestisce le connessioni
-/// WebSocket sull'endpoint `/ws`.
+/// The server listens on port 8080 and forwards HTTP requests
+/// to [WebsocketModule], which handles WebSocket connections
+/// on the `/ws` endpoint.
 class ServerManager {
 
-  /// Server HTTP attualmente attivo.
+  /// HTTP server currently running.
   ///
-  /// Vale `null` quando il server non è avviato.
+  /// `null` when the server is not running.
   HttpServer? server;
 
-  /// Modulo responsabile della gestione delle connessioni WebSocket.
+  /// Module that handles WebSocket connections.
   late final WebsocketModule websocketModule;
 
+  /// Transcription service shared by the connections.
   final WhisperTranscriber transcriber = WhisperTranscriber();
 
   ServerManager(){
     websocketModule = WebsocketModule(transcriber);
   }
 
+  /// Client connection state (see [WebsocketModule.connectionStream]).
   Stream<bool> get clientConnection => websocketModule.connectionStream;
 
   
-  /// Avvia il server HTTP sulla porta 8080.
+  /// Loads the transcription models and starts the HTTP server
+  /// on port 8080, on all IPv4 interfaces of the phone.
   ///
-  /// Se il server è già attivo, il metodo termina senza
-  /// avviare una nuova istanza.
+  /// If the server is already running, the method returns without
+  /// starting a new instance.
   ///
-  /// Le richieste ricevute vengono inoltrate al modulo WebSocket.
+  /// Incoming requests are forwarded to the WebSocket module.
   Future<void> startServer() async {
 
     if(server != null){
@@ -63,20 +66,13 @@ class ServerManager {
     developer.log('EcoEye: Server avviato correttamente!');
   }
 
-  /// Arresta il server HTTP e chiude il client WebSocket.
+  /// Stops the HTTP server and closes the WebSocket client.
   ///
-  /// Se il server non è attivo, il metodo termina
-  /// senza eseguire alcuna operazione.
+  /// If the server is not running, the method returns
+  /// without doing anything.
   ///
-  /// Al termine, il riferimento al server viene
-  /// riportato a `null`.
-  /// Invia una trascrizione al client WebSocket connesso.
-  ///
-  /// Restituisce `false` se nessun client è connesso.
-  bool sendTranscription(String text) {
-    return websocketModule.sendTranscription(text);
-  }
-
+  /// Afterwards, the server reference is reset
+  /// to `null`.
   Future<void> closeServer() async {
     if(server == null){
       return;
@@ -84,10 +80,10 @@ class ServerManager {
 
     try{
 
-      //chiusra del server
+      // Close the server.
       await server!.close(force: true);
 
-      //chiusura della connessione stabilita con il client
+      // Close the connection with the client.
       await websocketModule.closeClient();
 
     }catch(e){

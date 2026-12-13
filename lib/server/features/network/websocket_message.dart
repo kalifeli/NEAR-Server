@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+/// Message types of the application protocol (see `PROTOCOL_EN.md`).
+///
+/// [jsonValue] is the value of the `type` field in the JSON.
 enum MessageType {
   ping('ping'),
   pong('pong'),
@@ -15,6 +18,7 @@ enum MessageType {
   final String jsonValue;
 }
 
+/// Text message of the protocol: `{"type": ..., "content": ...}`.
 class WebSocketMessage {
   final MessageType type;
   final String content;
@@ -24,6 +28,7 @@ class WebSocketMessage {
     required this.content
     });
 
+  /// Serializes the message to JSON.
   String toJson(){
     return jsonEncode({
       'type': type.jsonValue,
@@ -31,6 +36,10 @@ class WebSocketMessage {
     });
   }
 
+  /// Parses a JSON message received from the client.
+  ///
+  /// Throws a [FormatException] if the JSON is invalid, if `type` or
+  /// `content` are not strings, or if `type` is not a known type.
   static WebSocketMessage fromJson(String jsonString){
     final data = jsonDecode(jsonString);
 

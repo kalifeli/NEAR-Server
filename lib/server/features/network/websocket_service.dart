@@ -1,158 +1,152 @@
 import 'dart:async';
+import 'dart:developer' as developer;
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ecoeye_server/server/features/asr/whisper_transcriber.dart';
 import 'package:ecoeye_server/server/features/audio/pcm_decoder.dart';
 import 'package:ecoeye_server/server/features/network/websocket_message.dart';
-import 'package:ecoeye_server/server/features/sound_recognition/sound_classifier.dart';
-import 'dart:io';
-import 'dart:developer' as developer;
-
 import 'package:whisper_cpp_flutter_plus/whisper_cpp_flutter_plus.dart';
 
+/// Handles the application session with the connected client.
+///
+/// Interprets the messages described in `PROTOCOL_EN.md`:
+/// - JSON text messages (`ping`, `audio_start`, `audio_end`);
+/// - binary messages carrying 48 kHz mono float32 PCM audio samples.
+///
+/// Forwards the audio to [WhisperTranscriber] and sends the client
+/// transcription updates (`transcription`) and the final result
+/// (`transcription_final`).
+///
+/// Messages are processed one at a time, in order of arrival.
 class WebsocketService {
+  /// Audio format accepted as the content of `audio_start`.
   static const String audioFormat = 'pcm_f32le;sample_rate=48000;channels=1';
 
+  /// Transcription service shared across sessions.
   final WhisperTranscriber transcriber;
-
-  final SoundClassifier soundClassifier = SoundClassifier();
 
   WebsocketService(this.transcriber);
 
-  ///
-  ///Costruisce e invia un messaggio JSON al client
-  ///
+  /// Builds a JSON message and sends it to the client.
+  void sendMessage(WebSocket socket, MessageType type, String content) {
+    final message = WebSocketMessage(type: type, content: content);
 
-  void sendMessage(
-    WebSocket socket,
-    MessageType type, 
-    String content
-    ){
-      final message = WebSocketMessage(
-        type: type, 
-        content: content
-        );
+    final jsonMessage = message.toJson();
 
-      final jsonMessage = message.toJson();
+    developer.log('TX $jsonMessage', name: 'NEAR.WebSocket');
 
-      developer.log('[Messaggio WebSocket] $jsonMessage');
-
-      socket.add(jsonMessage);
+    socket.add(jsonMessage);
   }
 
+  /// Handles the messages of [socket] until the connection closes.
+  ///
+  /// An audio session starts with `audio_start` and ends with `audio_end`.
+  /// While a session is being completed, the loop awaits
+  /// [WhisperTranscriber.endSession]: messages received in the meantime
+  /// are processed after `transcription_final` has been sent.
+  ///
+  /// When the connection closes, any ongoing transcription is cancelled.
   Future<void> handleConnection(WebSocket socket) async {
-
+    // Whether the server is accepting audio for an open session.
     bool receivingAudio = false;
+
+    // Set when the recognizer reports an error: the session is released
+    // when the next message arrives.
     bool transcriptionFailed = false;
 
     StreamSubscription<WhisperStreamUpdate>? transcriptionSubscription;
 
-    try{
-      await for(final frame in socket){
-
-        if(transcriptionFailed){
-
+    try {
+      await for (final frame in socket) {
+        if (transcriptionFailed) {
           await transcriptionSubscription?.cancel();
           transcriptionSubscription = null;
 
           await transcriber.cancelSession();
 
           transcriptionFailed = false;
-
         }
 
-        if(frame is String){
+        if (frame is String) {
+          developer.log('RX $frame', name: 'NEAR.WebSocket');
+
           WebSocketMessage incomingMessage;
 
-          developer.log('[Websocket frame] $frame');
-
-          try{
-             incomingMessage = WebSocketMessage.fromJson(frame);
-          }catch(e) {
-            sendMessage(
-              socket, 
-              MessageType.error, 
-              'Messaggio JSON non valido'
-              );
-              continue;
+          try {
+            incomingMessage = WebSocketMessage.fromJson(frame);
+          } catch (e) {
+            sendMessage(socket, MessageType.error, 'Messaggio JSON non valido');
+            continue;
           }
 
-          switch(incomingMessage.type){
+          switch (incomingMessage.type) {
             case MessageType.ping:
-              sendMessage(
-                socket, 
-                MessageType.pong, 
-                incomingMessage.content
-                ); 
+              sendMessage(socket, MessageType.pong, incomingMessage.content);
+
             case MessageType.audioStart:
-
-              if(receivingAudio){
+              if (receivingAudio) {
                 sendMessage(
-                  socket, 
-                  MessageType.error, 
-                  'ERRORE: segmento già aperto');
-              }else if(incomingMessage.content != audioFormat){
+                  socket,
+                  MessageType.error,
+                  'ERRORE: segmento già aperto',
+                );
+              } else if (incomingMessage.content != audioFormat) {
                 sendMessage(
-                  socket, 
-                  MessageType.error, 
-                  'ERRORE: formato audio non valido'
-                  );
-              }else{
-
-                try{
-
+                  socket,
+                  MessageType.error,
+                  'ERRORE: formato audio non valido',
+                );
+              } else {
+                try {
                   transcriber.startSession();
 
                   transcriptionSubscription = transcriber.listenToUpdates(
-                    onUpdate: (update){
+                    onUpdate: (update) {
                       onWhisperOutputStreamUpdate(socket, update);
-                    }, 
-                    onError: (error, stackTrace){
+                    },
+                    onError: (error, stackTrace) {
                       receivingAudio = false;
                       transcriptionFailed = true;
                       onOutputStreamError(socket, error, stackTrace);
-                    }
+                    },
                   );
-
-                }catch(error){
-
-                  sendMessage(socket, MessageType.error, "Impossibile avviare la trascrizione mediante Whisper : $error" );
+                } catch (error) {
+                  sendMessage(
+                    socket,
+                    MessageType.error,
+                    'Impossibile avviare la trascrizione mediante Whisper : $error',
+                  );
 
                   continue;
                 }
 
                 receivingAudio = true;
 
-                sendMessage(
-                  socket, 
-                  MessageType.ack, 
-                  'audio_start'
-                );
-
-                developer.log('[WebSocket Service]: audio start ricevuto + inizio sessione whisper + ack inviato');
+                sendMessage(socket, MessageType.ack, 'audio_start');
               }
+
             case MessageType.audioEnd:
-
-              if(!receivingAudio){
+              if (!receivingAudio) {
                 sendMessage(
-                  socket, 
-                  MessageType.error, 
-                  'ERRORE: nessun segmento aperto'
-                  );
-              }else{
-
+                  socket,
+                  MessageType.error,
+                  'ERRORE: nessun segmento aperto',
+                );
+              } else {
                 receivingAudio = false;
 
-                sendMessage(
-                  socket, 
-                  MessageType.ack, 
-                  'audio_end'
-                  );
+                // The ack confirms the command, not the end of transcription.
+                sendMessage(socket, MessageType.ack, 'audio_end');
 
                 try {
                   final result = await transcriber.endSession();
                   if (socket.readyState == WebSocket.open) {
-                    sendMessage(socket, MessageType.transcriptionFinal, result.text);
+                    sendMessage(
+                      socket,
+                      MessageType.transcriptionFinal,
+                      result.text,
+                    );
                   }
                 } catch (error, stackTrace) {
                   if (!transcriptionFailed) {
@@ -165,28 +159,28 @@ class WebsocketService {
                 }
               }
 
-            default: 
+            default:
+              // Valid types that the client must not send
+              // (pong, transcription, transcription_final, ack, error).
               sendMessage(
-                socket, 
-                MessageType.error, 
-                'ERRORE: tipo di messaggio non supportato'
-                );
-          }
-        }else if(frame is List<int>){
-
-          developer.log('[WebSocket] RX AUDIO: ${frame.length} byte',);
-  
-          if(!receivingAudio){
-            sendMessage(
-              socket, 
-              MessageType.error, 
-              'ERRORE:  segmento non iniziato'
+                socket,
+                MessageType.error,
+                'ERRORE: tipo di messaggio non supportato',
               );
+          }
+        } else if (frame is List<int>) {
+          if (!receivingAudio) {
+            sendMessage(
+              socket,
+              MessageType.error,
+              'ERRORE:  segmento non iniziato',
+            );
           } else {
             try {
               final samples = decodePcmFloat32(Uint8List.fromList(frame));
               transcriber.addAudioChunk(samples);
             } on FormatException catch (error) {
+              // Invalid chunk or samples: the session is interrupted.
               receivingAudio = false;
               await transcriptionSubscription?.cancel();
               transcriptionSubscription = null;
@@ -196,76 +190,60 @@ class WebsocketService {
               }
             }
           }
-
         }
       }
-    }catch(e){
-      developer.log('Errore WebSocket $e');
-    }finally{
-      
-      try{
+    } catch (e) {
+      developer.log('Errore WebSocket: $e', name: 'NEAR.WebSocket');
+    } finally {
+      try {
         await transcriber.cancelSession();
-      }finally{
+      } finally {
         await transcriptionSubscription?.cancel();
       }
 
-      developer.log('EcoEye: client disconnesso');
+      developer.log('Client disconnesso', name: 'NEAR.WebSocket');
     }
   }
 
+  /// Sends an intermediate transcription update to the client.
+  ///
+  /// The text contains the confirmed part followed by the provisional
+  /// part. The library's final update is ignored: the final result is
+  /// sent by [handleConnection] as `transcription_final` after
+  /// [WhisperTranscriber.endSession].
   void onWhisperOutputStreamUpdate(
     WebSocket socket,
     WhisperStreamUpdate update,
   ) {
-    
     if (update.isFinal || socket.readyState != WebSocket.open) {
       return;
     }
 
     developer.log(
-    'final=${update.isFinal} | '
-    'audioMs=${update.audioDuration.inMilliseconds} | '
-    'segmentiConfermati=${update.confirmedSegments.length} | '
-    'segmentiProvvisori=${update.partialSegments.length}\n'
-    'CONFERMATO: ${update.confirmedText}\n'
-    'PROVVISORIO: ${update.partialText}\n'
-    'TESTO INVIATO: ${update.text}',
-    name: 'NEAR.Stream',
-  );
-
-  developer.log(
-  'CONFERMATI: ${update.confirmedSegments}\n'
-  'PROVVISORI: ${update.partialSegments}',
-  name: 'NEAR.Segments',
-  );
+      'audio ${update.audioDuration.inMilliseconds} ms | '
+      'confermato: "${update.confirmedText}" | '
+      'provvisorio: "${update.partialText}"',
+      name: 'NEAR.Stream',
+    );
 
     sendMessage(socket, MessageType.transcription, update.text);
   }
 
-  void onOutputStreamError(WebSocket socket, Object error, StackTrace stackTrace){
-    if(socket.readyState != WebSocket.open){
+  /// Reports a recognizer error to the client, if the connection
+  /// is still open.
+  void onOutputStreamError(
+    WebSocket socket,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (socket.readyState != WebSocket.open) {
       return;
     }
 
     sendMessage(
-      socket, 
-      MessageType.error, 
-      "Errore durante la trascrizione $error"
-      );
-  }
-
-  void onYamnetOutputStreamUpdate(WebSocket socket, WhisperStreamUpdate update){
-
-    if(socket.readyState != WebSocket.open){
-      return;
-    }
-
-    final MessageType messageType = update.isFinal ? MessageType.transcriptionFinal : MessageType.transcription;  
-
-    sendMessage(
-      socket, 
-      messageType, 
-      update.text
-      );
+      socket,
+      MessageType.error,
+      'Errore durante la trascrizione $error',
+    );
   }
 }

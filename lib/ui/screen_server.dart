@@ -17,12 +17,6 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
 
   final ServerViewModel viewModel = ServerViewModel();
 
-  bool _isTestingWhisper = false;
-  String _whisperStatus = 'Prova Whisper non avviata';
-  String _whisperText = '';
-
-
-
   @override
   void initState() {
     
@@ -72,7 +66,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
                   crossAxisAlignment: CrossAxisAlignment.stretch,
 
                   children: [
-                    // TITOLO
+                    // Title
                     Text(
                       'NEAR',
                       textAlign: TextAlign.center,
@@ -118,7 +112,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
 
                     const SizedBox(height: 24),
 
-                    // EVENTUALE ERRORE
+                    // Error message, if any
                     if (viewModel.errorMessage != null)
                       Padding(
                         padding: const EdgeInsets.all(16),
@@ -140,10 +134,10 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
       );
   }
 
-  /// Visualizza una scheda dedicata a Magic Leap 2.
+  /// Shows the state of the Magic Leap 2 headset.
   ///
-  /// Per ora mostra soltanto se il server è in ascolto:
-  /// non verifica una connessione reale del dispositivo.
+  /// Indicates whether the server is waiting and, when a WebSocket client
+  /// is connected, shows the device icon and name.
   Widget cardDispositivoCollegato(
     BuildContext context,
     bool isServerRunning,

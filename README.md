@@ -56,6 +56,8 @@ sequenceDiagram
 
 Incoming audio is decoded and validated, resampled to 16 kHz by the library, filtered by Silero VAD and transcribed by Whisper in Italian.
 
+The full application protocol (message types, audio format, session rules and error messages) is documented in [PROTOCOL_EN.md](PROTOCOL_EN.md) (Italian version: [PROTOCOL_IT.md](PROTOCOL_IT.md)).
+
 ## Getting started
 
 ### Requirements
@@ -92,19 +94,24 @@ On first start the app downloads the Whisper `base` model and the Silero VAD mod
 | `updateInterval` | 1 s | New audio needed before a new partial result |
 | `windowDuration` | 12 s | Audio considered in each pass |
 | `confirmationLag` | 3 s | Most recent text that can still change |
+| `suppressNonSpeechTokens` | on | Drops non-speech tokens such as `[Musica]` |
+
+These values are set in `lib/server/features/asr/whisper_transcriber.dart`.
 
 ## Project structure
 
 ```text
 lib/
 ├── main.dart
-├── ui/                  # Server screen
+├── ui/                    # Server screen
 └── server/features/
     ├── server_manager.dart, server_view_model.dart
-    ├── network/         # WebSocket module, session service, messages
-    ├── audio/           # PCM float32 decoding and validation
-    └── asr/             # Whisper + Silero VAD transcriber
-test/                    # WebSocket session tests
+    ├── network/           # WebSocket module, session service, messages
+    ├── audio/             # PCM float32 decoding and validation
+    ├── asr/               # Whisper + Silero VAD transcriber
+    └── sound_recognition/ # YAMNet sound classifier (prototype, not used yet)
+test/                      # WebSocket session test
+tool/                      # Command-line test client
 ```
 
 ## Tests
@@ -112,6 +119,17 @@ test/                    # WebSocket session tests
 ```bash
 flutter test
 ```
+
+### Test client (without the headset)
+
+`tool/near_test_client.dart` sends a WAV file to the server with the same protocol as the headset and prints the partial and final transcriptions. The file must be 48 kHz, mono or stereo, 16-bit PCM or 32-bit float:
+
+```bash
+ffmpeg -i recording.m4a -ac 1 -ar 48000 recording.wav
+dart run tool/near_test_client.dart <phone-ip> recording.wav
+```
+
+By default the audio is streamed in real time (100 ms every 100 ms), like the headset; add `--fast` to send it all at once.
 
 ## About
 

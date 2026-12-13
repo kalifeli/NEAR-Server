@@ -6,6 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 import 'dart:developer' as developer;
 
+/// Sound event recognition with YAMNet (TensorFlow Lite).
+///
+/// **Not used by the server yet**: a prototype for future work, in which
+/// the interface could also report environmental sounds
+/// (for example a doorbell or an alarm). The model and its labels
+/// are in the `assets/models/` assets.
 class SoundClassifier {
 
   Interpreter? _interpreter;
@@ -32,10 +38,10 @@ class SoundClassifier {
 
     _interpreter = await Interpreter.fromAsset('assets/models/yamnet.tflite');
 
-    // Ruperiamo il primo tensore in ingresso 
+    // Get the first input tensor.
     Tensor _inputTensor= _interpreter!.getInputTensor(0);
 
-    // Recuperiamo il primo tensore in uscita
+    // Get the first output tensor.
     Tensor _outputTensor = _interpreter!.getOutputTensor(0);
 
     _labels = await loadLabels();

@@ -3,56 +3,56 @@ import 'dart:io';
 import 'package:ecoeye_server/server/features/asr/whisper_transcriber.dart';
 
 import 'websocket_service.dart';
-import 'websocket_message.dart';
 import 'dart:developer' as developer;
 
 
-/// Gestisce le richieste di connessione WebSocket al server EcoEye.
+/// Handles WebSocket connection requests to the NEAR server.
 ///
-/// Verifica che le richieste HTTP siano dirette all'endpoint `/ws`
-/// e che siano valide richieste di upgrade WebSocket.
+/// Checks that HTTP requests target the `/ws` endpoint
+/// and are valid WebSocket upgrade requests.
 ///
-/// Consente la connessione di un solo client alla volta.
-/// Una volta stabilita la connessione, delega la gestione dei
-/// messaggi a [WebsocketService].
+/// Accepts only one client at a time.
+/// Once the connection is established, message handling is
+/// delegated to [WebsocketService].
 class WebsocketModule {
 
-  /// Servizio responsabile della gestione dei messaggi WebSocket.
+  /// Service that handles WebSocket messages.
   final WebsocketService ecoeyeWebsocketService;
 
   WebsocketModule(WhisperTranscriber transcriber) : ecoeyeWebsocketService = WebsocketService(transcriber);
 
-  /// Connessione WebSocket attiva.
+  /// Active WebSocket connection.
   ///
-  /// Vale `null` quando nessun client è connesso.
+  /// `null` when no client is connected.
   WebSocket? client;
 
-  /// Indica se è in corso l'apertura o la gestione di una connessione.
+  /// Whether a connection is being opened or handled.
   ///
-  /// Impedisce l'accettazione di richieste contemporanee.
+  /// Prevents concurrent requests from being accepted.
   bool connecting = false;
 
   final _connectionController = StreamController<bool>.broadcast();
 
+  /// Emits `true` when a client connects and `false` when it disconnects.
   Stream<bool> get connectionStream => _connectionController.stream;
 
-  /// Gestisce una richiesta HTTP in ingresso.
+  /// Handles an incoming HTTP request.
   ///
-  /// Verifica che [request] sia diretta all'endpoint `/ws`
-  /// e che rappresenti una richiesta valida di upgrade WebSocket.
+  /// Checks that [request] targets the `/ws` endpoint
+  /// and is a valid WebSocket upgrade request.
   ///
-  /// Restituisce i seguenti codici HTTP in caso di rifiuto:
-  /// - `404 Not Found`: endpoint non valido.
-  /// - `400 Bad Request`: richiesta WebSocket non valida.
-  /// - `503 Service Unavailable`: client già connesso o in connessione.
+  /// Rejected requests receive the following HTTP status codes:
+  /// - `404 Not Found`: invalid endpoint.
+  /// - `400 Bad Request`: invalid WebSocket request.
+  /// - `503 Service Unavailable`: a client is already connected or connecting.
   ///
-  /// Se la richiesta viene accettata, stabilisce una connessione
-  /// WebSocket e la affida a [WebsocketService.handleConnection].
+  /// If the request is accepted, it opens a WebSocket connection
+  /// and hands it to [WebsocketService.handleConnection].
   ///
-  /// Il metodo termina quando la gestione della connessione
-  /// è conclusa, ripristinando lo stato iniziale del modulo.
+  /// The method returns when the connection has been handled,
+  /// restoring the initial state of the module.
   ///
-  /// Eventuali eccezioni vengono registrate tramite
+  /// Exceptions are logged with
   /// [developer.log].
   Future<void> handleConnection(HttpRequest request) async {
 
@@ -105,34 +105,15 @@ class WebsocketModule {
 
   }
 
-  /// Richiede la chiusura della connessione WebSocket attiva.
+  /// Requests the closure of the active WebSocket connection.
   ///
-  /// Se nessun client è connesso, il metodo termina
-  /// senza eseguire alcuna operazione.
+  /// If no client is connected, the method returns
+  /// without doing anything.
   ///
-  /// Attende il completamento della chiusura del WebSocket.
+  /// Waits until the WebSocket has been closed.
   Future<void> closeClient() async {
 
     await client?.close();
-  }
-
-  /// Invia un messaggio di trascrizione al client connesso.
-  ///
-  /// Restituisce `false` se nessun client è connesso.
-  bool sendTranscription(String text) {
-    final socket = client;
-
-    if(socket == null){
-      return false;
-    }
-
-    ecoeyeWebsocketService.sendMessage(
-      socket,
-      MessageType.transcription,
-      text
-      );
-
-    return true;
   }
 
 }

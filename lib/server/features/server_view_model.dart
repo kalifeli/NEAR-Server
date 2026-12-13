@@ -6,37 +6,37 @@ import 'dart:developer' as developer;
 import 'dart:io';
 
 
-/// Gestisce lo stato del server EcoEye per l'interfaccia Flutter.
+/// Holds the server state for the Flutter user interface.
 ///
-/// Permette di avviare e arrestare il server attraverso
-/// [ServerManager] e notifica i widget quando lo
-/// stato del server cambia.
+/// Starts and stops the server through [ServerManager]
+/// and notifies the widgets when the server state
+/// changes.
 class ServerViewModel extends ChangeNotifier{
 
 
-/// Componente responsabile dell'avvio e arresto del server.
+/// Component that starts and stops the server.
   final ServerManager _serverManager =ServerManager();
 
-  /// Indica se il server è attivo.
+  /// Whether the server is running.
   bool _isServerRunning = false;
 
-  /// Indica se è in corso un'operazione di avvio o arresto.
+  /// Whether a start or stop operation is in progress.
   bool _isWorking = false;
 
-  /// Eventuale messaggio di errore, da visualizzare nella UI.
+  /// Error message to show in the UI, if any.
   String? _errorMessage;
 
-  /// Porta utilizzata dal server.
+  /// Port used by the server.
   final int _port = 8080;
 
-  /// Indirizzo IP da visualizzare nell'interfaccia.
+  /// IP address shown in the interface.
   String? _ipAddress;
 
   bool _isClientConnected = false;
 
   StreamSubscription<bool>? _connectionSub;
 
-  // GETTER
+  // Getters
 
   bool get isServerRunning => _isServerRunning;
 
@@ -50,15 +50,15 @@ class ServerViewModel extends ChangeNotifier{
 
   bool get isClientConnected => _isClientConnected;
 
-  /// Avvia o arresta il server in base al suo stato attuale.
+  /// Starts or stops the server depending on its current state.
   ///
-  /// Impedisce richieste contemporanee e notifica
-  /// l'interfaccia quando lo stato viene aggiornato.
+  /// Prevents concurrent requests and notifies
+  /// the interface when the state is updated.
   ///
-  /// Eventuali errori vengono memorizzati in [errorMessage].
+  /// Errors are stored in [errorMessage].
   Future<void> onServerButtonClick() async {
 
-    // Impediamo chiamate contemporanee al servizio
+    // Prevent concurrent calls to the service.
     if(_isWorking){
       return;
     }else{
@@ -93,17 +93,16 @@ class ServerViewModel extends ChangeNotifier{
 
   }
 
+  /// Updates the IPv4 address shown in the interface.
+  ///
+  /// Uses the hotspot interface (`bridge*`) or the Wi-Fi interface
+  /// (`en0` on iOS, `wlan0` on Android).
   Future<void> refreshIpAddress() async {
     String? newIpAddress;
     try{
       final interfaces = await NetworkInterface.list(
         type: InternetAddressType.IPv4
       );
-
-      // DEBUG: elenca tutte le interfacce viste dal dispositivo
-      for(final i in interfaces){
-        developer.log('[IP] ${i.name}: ${i.addresses.map((a) => a.address).join(', ')}');
-      }
 
       for(final interface in interfaces){
         if(interface.name.startsWith('bridge') || interface.name == 'en0' || interface.name == 'wlan0'){
@@ -122,12 +121,6 @@ class ServerViewModel extends ChangeNotifier{
             _ipAddress = newIpAddress;
             notifyListeners();
           }
-  }
-
-  void sendTestTranscription() {
-    final sent = _serverManager.sendTranscription('Trascrizione di prova');
-    _errorMessage = sent ? null : 'Nessun client connesso';
-    notifyListeners();
   }
 
   ServerViewModel() {

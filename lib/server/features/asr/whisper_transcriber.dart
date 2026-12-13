@@ -106,6 +106,7 @@ class WhisperTranscriber {
         language: 'it',
         enableVad: true,
         vadModelPath: vadModelPath,
+        suppressNonSpeechTokens: true,
         )
     );
   }

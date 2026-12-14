@@ -144,6 +144,6 @@ Nella versione attuale il client registra gli errori ricevuti nel log, ma non fe
 
 Se la connessione si interrompe, il server annulla la trascrizione corrente, libera le risorse della sessione e torna ad accettare una nuova connessione.
 
-All’avvio il client tenta la connessione fino a 10 volte, con un tempo massimo di 5 secondi per tentativo e una pausa di 2 secondi tra un tentativo e l’altro. Se la connessione cade durante l’uso, il client mostra “Connessione persa.” e non si riconnette automaticamente.
+All’avvio il client tenta la connessione fino a 10 volte, con un tempo massimo di 5 secondi per tentativo e una pausa di 2 secondi tra un tentativo e l’altro. Se la connessione cade durante l’uso, il client mostra “Connection lost.” e non si riconnette automaticamente.
 
 La riconnessione non riprende l’audio della sessione precedente.

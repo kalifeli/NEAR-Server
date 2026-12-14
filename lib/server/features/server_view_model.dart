@@ -83,7 +83,7 @@ class ServerViewModel extends ChangeNotifier{
 
     }catch(e){
 
-      _errorMessage = 'Errore: $e';
+      _errorMessage = 'Error: $e';
 
     }finally{
       _isWorking = false;

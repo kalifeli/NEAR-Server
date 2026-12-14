@@ -145,6 +145,6 @@ In the current version the client writes received errors to the log, but does no
 
 If the connection drops, the server cancels the current transcription, frees the session resources and accepts a new connection again.
 
-At startup the client tries to connect up to 10 times, with a maximum of 5 seconds per attempt and a 2-second pause between attempts. If the connection drops during use, the client shows “Connessione persa.” and does not reconnect automatically.
+At startup the client tries to connect up to 10 times, with a maximum of 5 seconds per attempt and a 2-second pause between attempts. If the connection drops during use, the client shows “Connection lost.” and does not reconnect automatically.
 
 Reconnecting does not resume the audio of the previous session.

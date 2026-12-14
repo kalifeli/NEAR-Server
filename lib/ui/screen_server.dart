@@ -99,8 +99,8 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
                       }, 
                       child: Text(
                         viewModel.isServerRunning 
-                        ? 'ARRESTA SERVER' 
-                        : 'AVVIA SERVER',
+                        ? 'STOP SERVER' 
+                        : 'START SERVER',
 
                         style: const TextStyle(
                           fontSize: 16,
@@ -155,7 +155,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
     return Column(
       children: [
         Text(
-          isServerRunning ? 'Server in attesa di Magic Leap 2' : 'Nessun dispositivo connesso',
+          isServerRunning ? 'Server waiting for Magic Leap 2' : 'No device connected',
 
           style: const TextStyle(
             fontSize: 18,
@@ -189,7 +189,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
               deviceIcon,
 
               Text(
-                viewModel.isClientConnected ? 'Magic Leap 2': "In attesa del dispositivo",
+                viewModel.isClientConnected ? 'Magic Leap 2': 'Waiting for the headset',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
@@ -208,7 +208,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
 
     final statusColor = isServerRunning ? Colors.green : Colors.grey;
 
-    final statusText = isServerRunning ? 'SERVER ATTIVO' : 'SERVER NON ATTIVO';
+    final statusText = isServerRunning ? 'SERVER RUNNING' : 'SERVER STOPPED';
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -249,7 +249,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
     ) {
 
     final colors = Theme.of(context).colorScheme;
-    final resolvedIpAddress = ipAddress ?? 'Indirizzo IP non disponibile';
+    final resolvedIpAddress = ipAddress ?? 'IP address not available';
 
     return Card(
       elevation: 8,
@@ -264,7 +264,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'INDIRIZZO WEBSOCKET',
+              'WEBSOCKET ADDRESS',
 
               style: TextStyle(
                 fontWeight: FontWeight.bold,
@@ -285,7 +285,7 @@ class _ScreenServerState extends State<ScreenServer> with WidgetsBindingObserver
             const SizedBox(height: 10,),
 
             Text(
-              isServerRunning ? 'Disponibile': 'Non Disponibile',
+              isServerRunning ? 'Available': 'Not available',
 
               style: TextStyle(
                 fontWeight: FontWeight.bold,

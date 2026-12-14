@@ -54,7 +54,7 @@ class WhisperTranscriber {
       }
 
       if(model == null){
-        throw StateError("Modello Whisper non disponibile");
+        throw StateError("Whisper model not available");
       }
 
       const vadDescriptor = WhisperModelCatalog.sileroVad;
@@ -67,7 +67,7 @@ class WhisperTranscriber {
       }
 
       if (vadModel == null) {
-        throw StateError('Modello VAD non disponibile');
+        throw StateError('VAD model not available');
       }
 
       _vadModelPath = vadModel.path;
@@ -106,7 +106,7 @@ class WhisperTranscriber {
     final vadModelPath = _vadModelPath;
 
     if(engine == null){
-      throw StateError("Whisper non inizializzato");
+      throw StateError("Whisper not initialized");
     }
 
     return engine.transcribeStream(
@@ -136,7 +136,7 @@ class WhisperTranscriber {
     final task = _task;
 
     if(task == null){
-      throw StateError("Nessuna sessione Whisper aperta");
+      throw StateError("No Whisper session open");
     }
 
     Stream<WhisperStreamUpdate> aggiornamenti = task.updates;
@@ -155,7 +155,7 @@ class WhisperTranscriber {
   void startSession(){
 
     if(_task != null){
-      throw StateError('Sessione Whisper già aperta');
+      throw StateError('Whisper session already open');
     }
 
     final controller = StreamController<Float32List>(); // Each stream event is a block of float32 samples.
@@ -191,7 +191,7 @@ class WhisperTranscriber {
     final controller = _audioController;
 
     if(controller == null || controller.isClosed){
-      throw StateError("Audio controller non inizializzato");
+      throw StateError("Audio controller not initialized");
     }
 
     controller.add(chunk);
@@ -206,7 +206,7 @@ class WhisperTranscriber {
     final task = _task;
 
     if(controller == null || task == null || controller.isClosed){
-      throw StateError('Nessuna sessione audio aperta da terminare');
+      throw StateError('No audio session open to end');
     }
 
     try{

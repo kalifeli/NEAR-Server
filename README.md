@@ -79,7 +79,7 @@ On first start the app downloads the Whisper `base` model and the Silero VAD mod
 ### Usage
 
 1. Connect the headset and the phone to the same network. The phone's personal hotspot works well.
-2. Tap **AVVIA SERVER** and wait for the green indicator.
+2. Tap **START SERVER** and wait for the green indicator.
 3. Enter the address shown on screen (`ws://<phone-ip>:8080/ws`) in the headset app.
 4. When the headset connects, the device card shows **Magic Leap 2**.
 

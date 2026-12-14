@@ -9,9 +9,9 @@
 ![whisper.cpp](https://img.shields.io/badge/ASR-whisper.cpp-111111)
 ![Platforms](https://img.shields.io/badge/Platforms-iOS%20%7C%20Android-lightgrey)
 
-<img src="docs/media/server_stopped.png" alt="NEAR server stopped" width="240">
-&nbsp;&nbsp;&nbsp;
-<img src="docs/media/server_running.png" alt="NEAR server running" width="240">
+<img width="603" height="1097" alt="screen_server_connesso" src="https://github.com/user-attachments/assets/30605ae8-19f6-40e5-be39-95f7bc3b8221" />
+<img width="603" height="1066" alt="screen_server_non_connesso" src="https://github.com/user-attachments/assets/0411ad5a-db6d-4681-a86a-a1c6f5c651d5" />
+
 
 </div>
 

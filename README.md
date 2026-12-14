@@ -138,3 +138,9 @@ NEAR was developed as a Bachelor's thesis in Computer and Automation Engineering
 - **Author:** Alessandro Feliziani
 - **Supervisor:** Dott. Alessandro Galdelli
 - **Co-supervisors:** Dott. Lorenzo Stacchio, Prof. Leonardo Gabrielli
+
+## License
+
+The code written for NEAR is released under the MIT License (see `LICENSE`).
+Third-party libraries and models used by the server, such as whisper.cpp, whisper_cpp_flutter_plus,
+the Whisper models and Silero VAD, remain under their own licenses.
